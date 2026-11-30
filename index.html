@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radar Legislativo · España</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 2rem 1rem;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 0.4rem; font-size: 1.6rem; }
+    header p { margin: 0; color: #cbd5e1; font-size: 0.95rem; }
+    .container { max-width: 860px; margin: 1.5rem auto; padding: 0 1rem; }
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+    }
+    input, select {
+      padding: 0.65rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    input { flex: 1; min-width: 220px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    .badge {
+      background: #eff6ff;
+      color: var(--accent);
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+    }
+    .card h2 { font-size: 1.05rem; margin: 0.4rem 0 0.6rem; }
+    .impulsor { font-size: 0.88rem; color: #334155; font-weight: 500; margin-bottom: 0.5rem; }
+    .resumen { margin: 0 0 0.9rem; color: #1e293b; font-size: 0.95rem; }
+    .link {
+      display: inline-block;
+      font-size: 0.88rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .link:hover { text-decoration: underline; }
+    .empty { text-align: center; color: var(--muted); padding: 3rem 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Radar Legislativo de España</h1>
+    <p>Seguimiento automático de nuevas leyes, reformas y derogaciones del BOE</p>
+  </header>
+
+  <main class="container">
+    <div class="controls">
+      <input type="search" id="buscador" placeholder="Buscar por palabra clave (ej. vivienda, impuesto, tráfico...)" />
+      <select id="filtroTipo">
+        <option value="">Todos los tipos</option>
+        <option value="Nueva Ley">Nueva Ley</option>
+        <option value="Reforma">Reforma</option>
+        <option value="Derogación">Derogación</option>
+        <option value="Real Decreto / Orden">Real Decreto / Orden</option>
+      </select>
+    </div>
+
+    <div id="lista">Cargando normas...</div>
+  </main>
+
+  <script>
+    let datos = [];
+
+    async function cargar() {
+      try {
+        const res = await fetch('leyes.json?t=' + Date.now());
+        if (!res.ok) throw new Error();
+        datos = await res.json();
+        render();
+      } catch {
+        document.getElementById('lista').innerHTML =
+          '<div class="empty">Aún no se ha ejecutado la primera actualización. Ve a la pestaña <b>Actions</b> de tu GitHub y pulsa <b>Run workflow</b>.</div>';
+      }
+    }
+
+    function render() {
+      const q = document.getElementById('buscador').value.toLowerCase();
+      const tipo = document.getElementById('filtroTipo').value;
+      const filtrados = datos.filter(item => {
+        const coincideTexto = (item.titulo + ' ' + item.resumen + ' ' + item.impulsor).toLowerCase().includes(q);
+        const coincideTipo = !tipo || item.tipo === tipo;
+        return coincideTexto && coincideTipo;
+      });
+
+      const contenedor = document.getElementById('lista');
+      if (!filtrados.length) {
+        contenedor.innerHTML = '<div class="empty">No hay disposiciones que coincidan con tu búsqueda.</div>';
+        return;
+      }
+
+      contenedor.innerHTML = filtrados.map(item => `
+        <article class="card">
+          <div class="meta">
+            <span class="badge">${item.tipo}</span>
+            <span>${item.fecha} · ${item.id}</span>
+          </div>
+          <h2>${item.titulo}</h2>
+          <div class="impulsor">Impulsor: ${item.impulsor}</div>
+          <p class="resumen">${item.resumen}</p>
+          <a class="link" href="${item.url}" target="_blank" rel="noopener">Leer texto oficial en el BOE →</a>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('buscador').addEventListener('input', render);
+    document.getElementById('filtroTipo').addEventListener('change', render);
+    cargar();
+  </script>
+</body>
+</html>
