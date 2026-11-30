@@ -158,6 +158,81 @@ def limpiar_html(texto):
     return " ".join(sin_tags.split()).strip()
 
 
+def es_url_imagen_valida(url):
+    if not url:
+        return False
+    u = html.unescape(str(url)).strip()
+    if not (u.startswith("https://") or u.startswith("http://")):
+        return False
+    baja = u.lower()
+    if any(basura in baja for basura in ("pixel", "1x1", "tracker", "avatar", "logo.svg", "icon")):
+        return False
+    return True
+
+
+def extraer_imagen_de_elemento(elem, html_crudo=""):
+    # 1. Etiqueta <enclosure url="..." type="image/...">
+    for enc in elem.findall(".//enclosure"):
+        tipo_enc = (enc.attrib.get("type") or "").lower()
+        url_enc = (enc.attrib.get("url") or "").strip()
+        if ("image" in tipo_enc or re.search(r"\.(jpg|jpeg|png|webp)(\?|$)", url_enc.lower())) and es_url_imagen_valida(url_enc):
+            return url_enc
+
+    # 2. Etiquetas Media RSS (media:content, media:thumbnail)
+    for tag_media in (
+        ".//{http://search.yahoo.com/mrss/}content",
+        ".//{http://search.yahoo.com/mrss/}thumbnail",
+    ):
+        for m_elem in elem.findall(tag_media):
+            url_m = (m_elem.attrib.get("url") or "").strip()
+            med = (m_elem.attrib.get("medium") or "").lower()
+            tipo_m = (m_elem.attrib.get("type") or "").lower()
+            if (med == "image" or "image" in tipo_m or re.search(r"\.(jpg|jpeg|png|webp)(\?|$)", url_m.lower())) and es_url_imagen_valida(url_m):
+                return url_m
+
+    # 3. Etiqueta <img src="..."> dentro del HTML del RSS
+    if html_crudo:
+        decodificado = html.unescape(html_crudo)
+        for match in re.finditer(r'<img[^>]+src=["\']([^"\']+)["\']', decodificado, flags=re.IGNORECASE):
+            candidata = match.group(1).strip()
+            if es_url_imagen_valida(candidata):
+                return candidata
+
+    return ""
+
+
+def obtener_og_image_pagina(url_noticia):
+    """Intenta recuperar la imagen principal (og:image) de la noticia si no venía en el RSS."""
+    if not url_noticia or not (url_noticia.startswith("https://") or url_noticia.startswith("http://")):
+        return ""
+    req = urllib.request.Request(
+        url_noticia,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; RadarActualidadBot/1.0)",
+            "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "html" not in ctype and "xml" not in ctype:
+                return ""
+            fragmento = resp.read(120_000).decode("utf-8", errors="ignore")
+
+        patrones = [
+            r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+            r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+            r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)["\']',
+        ]
+        for patron in patrones:
+            m = re.search(patron, fragmento, flags=re.IGNORECASE)
+            if m and es_url_imagen_valida(m.group(1)):
+                return m.group(1).strip()
+    except Exception:
+        pass
+    return ""
+
+
 def generar_id(url, titulo):
     base = (url or titulo).strip().lower()
     return hashlib.sha256(base.encode("utf-8")).hexdigest()[:16]
@@ -286,10 +361,12 @@ def extraer_entradas_rss(xml_texto, fuente_info, hoy_madrid):
         if not es_atom:
             titulo = limpiar_html(elem.findtext("title"))
             link = (elem.findtext("link") or "").strip()
-            desc = limpiar_html(
+            desc_raw = (
                 elem.findtext("description")
                 or elem.findtext("{http://purl.org/rss/1.0/modules/content/}encoded")
+                or ""
             )
+            desc = limpiar_html(desc_raw)
             fecha_raw = (
                 elem.findtext("pubDate")
                 or elem.findtext("{http://purl.org/dc/elements/1.1/}date")
@@ -305,10 +382,12 @@ def extraer_entradas_rss(xml_texto, fuente_info, hoy_madrid):
                     break
                 if href and not link:
                     link = href
-            desc = limpiar_html(
+            desc_raw = (
                 elem.findtext("{http://www.w3.org/2005/Atom}summary")
                 or elem.findtext("{http://www.w3.org/2005/Atom}content")
+                or ""
             )
+            desc = limpiar_html(desc_raw)
             fecha_raw = (
                 elem.findtext("{http://www.w3.org/2005/Atom}updated")
                 or elem.findtext("{http://www.w3.org/2005/Atom}published")
@@ -317,12 +396,14 @@ def extraer_entradas_rss(xml_texto, fuente_info, hoy_madrid):
         if not titulo or not link or len(titulo) < 18:
             continue
 
+        imagen = extraer_imagen_de_elemento(elem, desc_raw)
         fecha_obj = parsear_fecha_rss(fecha_raw, hoy_madrid)
         entradas.append(
             {
                 "id": generar_id(link, titulo),
                 "titulo": titulo,
                 "descripcion": desc[:900],
+                "imagen": imagen,
                 "url": link,
                 "fuente": fuente_info["nombre"],
                 "enfoque": fuente_info["enfoque"],
@@ -501,6 +582,10 @@ def main():
         if not resultado.get("relevante"):
             continue
 
+        imagen = cand.get("imagen") or ""
+        if not imagen:
+            imagen = obtener_og_image_pagina(cand["url"])
+
         ficha = {
             "id": cand["id"],
             "titulo": cand["titulo"],
@@ -511,6 +596,7 @@ def main():
             "enfoque": cand["enfoque"],
             "entrada_vigor": resultado.get("entrada_vigor", ""),
             "resumen": resultado["resumen"],
+            "imagen": imagen,
             "url": cand["url"],
         }
         historial_vigente.append(ficha)
