@@ -1,4 +1,4 @@
-name: Actualizar Leyes BOE
+name: Actualizar Noticias y Legislación
 
 on:
   schedule:
@@ -8,6 +8,8 @@ on:
 jobs:
   actualizar:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
@@ -24,7 +26,7 @@ jobs:
 
       - name: Guardar novedades en GitHub
         run: |
-          git config user.name "Radar Legislativo Bot"
+          git config user.name "Radar Actualidad Bot"
           git config user.email "bot@users.noreply.github.com"
-          git add leyes.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Actualización automática BOE" && git push)
+          git add noticias.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Actualización automática de noticias" && git push)
