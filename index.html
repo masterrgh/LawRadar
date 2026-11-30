@@ -12,6 +12,9 @@
       --muted: #64748b;
       --border: #e2e8f0;
       --accent: #1d4ed8;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
     }
     * { box-sizing: border-box; }
     body {
@@ -34,7 +37,7 @@
       display: flex;
       gap: 0.75rem;
       flex-wrap: wrap;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.75rem;
     }
     input, select {
       padding: 0.65rem 0.9rem;
@@ -44,6 +47,32 @@
       background: #fff;
     }
     input { flex: 1; min-width: 220px; }
+    section.bloque { margin-bottom: 2.25rem; }
+    .bloque-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .bloque-header h2 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+    .bloque-sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .aviso-hoy {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      border-radius: 10px;
+      padding: 0.95rem 1.15rem;
+      font-size: 0.95rem;
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -69,7 +98,7 @@
       padding: 0.2rem 0.6rem;
       border-radius: 999px;
     }
-    .card h2 { font-size: 1.05rem; margin: 0.4rem 0 0.6rem; }
+    .card h3 { font-size: 1.05rem; margin: 0.4rem 0 0.6rem; }
     .impulsor { font-size: 0.88rem; color: #334155; font-weight: 500; margin-bottom: 0.5rem; }
     .resumen { margin: 0 0 0.9rem; color: #1e293b; font-size: 0.95rem; }
     .link {
@@ -80,7 +109,7 @@
       font-weight: 600;
     }
     .link:hover { text-decoration: underline; }
-    .empty { text-align: center; color: var(--muted); padding: 3rem 1rem; }
+    .empty { text-align: center; color: var(--muted); padding: 2rem 1rem; }
   </style>
 </head>
 <body>
@@ -101,11 +130,58 @@
       </select>
     </div>
 
-    <div id="lista">Cargando normas...</div>
+    <section class="bloque" id="seccion-hoy">
+      <div class="bloque-header">
+        <h2>Hoy</h2>
+        <span class="bloque-sub" id="fecha-hoy-texto"></span>
+      </div>
+      <div id="lista-hoy">Cargando novedades de hoy...</div>
+    </section>
+
+    <section class="bloque" id="seccion-historial">
+      <div class="bloque-header">
+        <h2>Últimos 7 días</h2>
+        <span class="bloque-sub" id="contador-historial"></span>
+      </div>
+      <div id="lista-historial">Cargando historial...</div>
+    </section>
   </main>
 
   <script>
     let datos = [];
+
+    function obtenerHoyMadridISO() {
+      const partes = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Madrid',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(new Date());
+      const map = Object.fromEntries(partes.map(p => [p.type, p.value]));
+      return `${map.year}-${map.month}-${map.day}`;
+    }
+
+    function formatearFechaCorta(iso) {
+      if (!iso || !iso.includes('-')) return iso || '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function renderTarjeta(item) {
+      const fechaMostrar = item.fecha_legible || formatearFechaCorta(item.fecha_boe);
+      return `
+        <article class="card">
+          <div class="meta">
+            <span class="badge">${item.tipo}</span>
+            <span>${fechaMostrar} · ${item.id}</span>
+          </div>
+          <h3>${item.titulo}</h3>
+          <div class="impulsor">Impulsor: ${item.impulsor}</div>
+          <p class="resumen">${item.resumen}</p>
+          <a class="link" href="${item.url}" target="_blank" rel="noopener">Leer texto oficial en el BOE →</a>
+        </article>
+      `;
+    }
 
     async function cargar() {
       try {
@@ -114,38 +190,48 @@
         datos = await res.json();
         render();
       } catch {
-        document.getElementById('lista').innerHTML =
+        document.getElementById('lista-hoy').innerHTML =
           '<div class="empty">Aún no se ha ejecutado la primera actualización. Ve a la pestaña <b>Actions</b> de tu GitHub y pulsa <b>Run workflow</b>.</div>';
+        document.getElementById('lista-historial').innerHTML = '';
       }
     }
 
     function render() {
-      const q = document.getElementById('buscador').value.toLowerCase();
+      const hoyISO = obtenerHoyMadridISO();
+      document.getElementById('fecha-hoy-texto').textContent = formatearFechaCorta(hoyISO);
+
+      const q = document.getElementById('buscador').value.toLowerCase().trim();
       const tipo = document.getElementById('filtroTipo').value;
-      const filtrados = datos.filter(item => {
-        const coincideTexto = (item.titulo + ' ' + item.resumen + ' ' + item.impulsor).toLowerCase().includes(q);
+      const hayFiltro = Boolean(q || tipo);
+
+      const cumpleFiltro = item => {
+        const coincideTexto = !q || (item.titulo + ' ' + item.resumen + ' ' + item.impulsor).toLowerCase().includes(q);
         const coincideTipo = !tipo || item.tipo === tipo;
         return coincideTexto && coincideTipo;
-      });
+      };
 
-      const contenedor = document.getElementById('lista');
-      if (!filtrados.length) {
-        contenedor.innerHTML = '<div class="empty">No hay disposiciones que coincidan con tu búsqueda.</div>';
-        return;
+      const normasHoyTodos = datos.filter(item => item.fecha_boe === hoyISO);
+      const normasHoyFiltradas = normasHoyTodos.filter(cumpleFiltro);
+      const historialFiltrado = datos.filter(cumpleFiltro);
+
+      const contHoy = document.getElementById('lista-hoy');
+      if (normasHoyTodos.length === 0) {
+        contHoy.innerHTML = '<div class="aviso-hoy">Hoy no hay novedades publicadas en el BOE.</div>';
+      } else if (normasHoyFiltradas.length === 0) {
+        contHoy.innerHTML = '<div class="empty">No hay novedades de hoy que coincidan con el filtro aplicado.</div>';
+      } else {
+        contHoy.innerHTML = normasHoyFiltradas.map(renderTarjeta).join('');
       }
 
-      contenedor.innerHTML = filtrados.map(item => `
-        <article class="card">
-          <div class="meta">
-            <span class="badge">${item.tipo}</span>
-            <span>${item.fecha} · ${item.id}</span>
-          </div>
-          <h2>${item.titulo}</h2>
-          <div class="impulsor">Impulsor: ${item.impulsor}</div>
-          <p class="resumen">${item.resumen}</p>
-          <a class="link" href="${item.url}" target="_blank" rel="noopener">Leer texto oficial en el BOE →</a>
-        </article>
-      `).join('');
+      document.getElementById('contador-historial').textContent =
+        hayFiltro ? `${historialFiltrado.length} de ${datos.length} normas` : `${historialFiltrado.length} normas`;
+
+      const contHist = document.getElementById('lista-historial');
+      if (historialFiltrado.length === 0) {
+        contHist.innerHTML = '<div class="empty">No hay disposiciones en los últimos 7 días que coincidan con tu búsqueda.</div>';
+        return;
+      }
+      contHist.innerHTML = historialFiltrado.map(renderTarjeta).join('');
     }
 
     document.getElementById('buscador').addEventListener('input', render);
