@@ -3,6 +3,7 @@ import html
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -23,14 +24,14 @@ FUENTES_RSS = [
         "url": "https://www.lamoncloa.gob.es/paginas/rss.aspx",
     },
     {
-        "nombre": "Congreso de los Diputados",
-        "enfoque": "Fuente oficial · Legislativo",
-        "url": "https://www.congreso.es/es/rss/notas-de-prensa",
-    },
-    {
-        "nombre": "RTVE Noticias · Política",
+        "nombre": "RTVE Noticias · España",
         "enfoque": "Medio público",
         "url": "https://api2.rtve.es/rss/temas_espana.xml",
+    },
+    {
+        "nombre": "Europa Press · Nacional",
+        "enfoque": "Agencia de noticias",
+        "url": "https://www.europapress.es/rss/rss.aspx?ch=00066",
     },
     {
         "nombre": "El País · España",
@@ -53,14 +54,14 @@ FUENTES_RSS = [
         "url": "https://www.abc.es/rss/2.0/espana/",
     },
     {
-        "nombre": "La Razón · España",
-        "enfoque": "Prensa · Derecha",
-        "url": "https://www.larazon.es/rss/espana.xml",
-    },
-    {
         "nombre": "El Confidencial · España",
         "enfoque": "Prensa · Liberal / Centro-derecha",
         "url": "https://rss.elconfidencial.com/espana/",
+    },
+    {
+        "nombre": "20minutos · Nacional",
+        "enfoque": "Prensa · Generalista",
+        "url": "https://www.20minutos.es/rss/nacional/",
     },
 ]
 
@@ -179,6 +180,44 @@ def guardar_historial(datos):
         json.dump(datos, f, ensure_ascii=False, indent=2)
 
 
+def detectar_modelo_gemini():
+    """Consulta la API de Gemini para elegir un modelo activo compatible con generateContent."""
+    if not API_KEY:
+        return None
+
+    preferidos = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
+        "gemini-flash-latest",
+    ]
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={API_KEY}"
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            disponibles = []
+            for m in data.get("models", []):
+                metodos = m.get("supportedGenerationMethods", [])
+                nombre = m.get("name", "").replace("models/", "")
+                if "generateContent" in metodos and "gemini" in nombre:
+                    disponibles.append(nombre)
+
+            for pref in preferidos:
+                if pref in disponibles:
+                    print(f"Modelo Gemini seleccionado: {pref}")
+                    return pref
+
+            if disponibles:
+                print(f"Modelo Gemini alternativo seleccionado: {disponibles[0]}")
+                return disponibles[0]
+    except Exception as e:
+        print(f"Aviso listando modelos Gemini: {e}")
+
+    return "gemini-2.0-flash"
+
+
 def parsear_fecha_rss(fecha_str, hoy_madrid):
     if not fecha_str:
         return hoy_madrid
@@ -198,7 +237,16 @@ def parsear_fecha_rss(fecha_str, hoy_madrid):
             dt = dt.replace(tzinfo=ZONA_MADRID)
         return dt.astimezone(ZONA_MADRID).date()
     except Exception:
-        return hoy_madrid
+        pass
+
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", texto)
+    if m:
+        try:
+            return datetime.strptime(m.group(0), "%Y-%m-%d").date()
+        except Exception:
+            pass
+
+    return hoy_madrid
 
 
 def descargar_rss(url):
@@ -228,7 +276,6 @@ def extraer_entradas_rss(xml_texto, fuente_info, hoy_madrid):
         print(f"Error XML en {fuente_info['nombre']}: {e}")
         return entradas
 
-    # Soporta tanto RSS (<item>) como Atom (<entry>)
     items = raiz.findall(".//item")
     es_atom = False
     if not items:
@@ -294,14 +341,32 @@ def pasa_filtro_previo(titulo, descripcion):
     return any(clave in texto for clave in CLAVES_POLITICA_ACTUALIDAD)
 
 
-def analizar_noticia_con_ia(entrada):
-    if not API_KEY:
-        return {
-            "relevante": True,
-            "tipo": "Gobierno y País",
-            "entrada_vigor": "",
-            "resumen": entrada["descripcion"] or entrada["titulo"],
-        }
+def clasificar_fallback(entrada):
+    texto = (entrada["titulo"] + " " + entrada["descripcion"]).lower()
+    if any(p in texto for p in ("ley", "reforma", "deroga", "decreto", "boe")):
+        tipo = "Leyes y Reformas"
+    elif any(p in texto for p in ("elecciones", "dimite", "dimisión", "candidat", "cese", "urnas")):
+        tipo = "Elecciones y Dimisiones"
+    elif any(p in texto for p in ("migr", "canarias", "frontera", "emergencia", "huelga", "crisis")):
+        tipo = "Sucesos con impacto político"
+    else:
+        tipo = "Gobierno y País"
+
+    resumen = entrada["descripcion"].strip()
+    if len(resumen) < 30:
+        return {"relevante": False}
+
+    return {
+        "relevante": True,
+        "tipo": tipo,
+        "entrada_vigor": "",
+        "resumen": resumen[:320] + ("..." if len(resumen) > 320 else ""),
+    }
+
+
+def analizar_noticia_con_ia(entrada, modelo_gemini):
+    if not API_KEY or not modelo_gemini:
+        return clasificar_fallback(entrada)
 
     prompt = (
         "Eres un editor periodístico imparcial y riguroso especializado en actualidad política y legislativa de España.\n"
@@ -328,8 +393,8 @@ def analizar_noticia_con_ia(entrada):
     )
 
     url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={API_KEY}"
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{modelo_gemini}:generateContent?key={API_KEY}"
     )
     body = json.dumps(
         {
@@ -369,15 +434,25 @@ def analizar_noticia_con_ia(entrada):
                 "entrada_vigor": str(data.get("entrada_vigor") or "").strip(),
                 "resumen": resumen,
             }
+    except urllib.error.HTTPError as e:
+        detalle = ""
+        try:
+            detalle = e.read().decode("utf-8", errors="ignore")[:180]
+        except Exception:
+            pass
+        print(f"Aviso Gemini HTTP {e.code} en '{entrada['titulo'][:40]}...': {detalle}")
+        return clasificar_fallback(entrada)
     except Exception as e:
         print(f"Aviso Gemini en '{entrada['titulo'][:45]}...': {e}")
-        return {"relevante": False}
+        return clasificar_fallback(entrada)
 
 
 def main():
     ahora = datetime.now(ZONA_MADRID)
     hoy_madrid = ahora.date()
     fecha_minima_iso = (hoy_madrid - timedelta(days=DIAS_VENTANA - 1)).isoformat()
+
+    modelo_gemini = detectar_modelo_gemini()
 
     historial_anterior = cargar_historial()
     historial_vigente = [
@@ -404,10 +479,8 @@ def main():
             and pasa_filtro_previo(e["titulo"], e["descripcion"])
         ]
         print(f"{fuente['nombre']}: {len(recientes)} candidatas nuevas de {len(entradas)} entradas.")
-        # Tomamos hasta 4 candidatas por fuente en cada pasada para mantener equilibrio entre medios
         candidatas.extend(recientes[:4])
 
-    # Intercalar por fuente para que ninguna cabecera acapare el cupo
     candidatas.sort(key=lambda x: x["fecha_pub"], reverse=True)
 
     nuevas_anadidas = 0
@@ -424,7 +497,7 @@ def main():
         ids_vistos.add(cand["id"])
         titulos_vistos.add(clave_tit)
 
-        resultado = analizar_noticia_con_ia(cand)
+        resultado = analizar_noticia_con_ia(cand, modelo_gemini)
         if not resultado.get("relevante"):
             continue
 
