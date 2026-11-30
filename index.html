@@ -15,8 +15,8 @@
       --border: #e2e8f0;
       --border-strong: #cbd5e1;
       --accent: #1e40af;
-      --accent-hover: #1d4ed8;
       --accent-soft: #eff6ff;
+      --header-bg: #c0cadd;
       --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04);
       --warn-bg: #fffbeb;
       --warn-border: #fde68a;
@@ -78,8 +78,8 @@
     }
 
     header {
-      background-color: #1e40af;
-      color: #ffffff;
+      background-color: var(--header-bg);
+      color: #0f172a;
       padding: 2.35rem 1.25rem 3.25rem;
       text-align: center;
       -webkit-mask-image: linear-gradient(to bottom, #000 72%, rgba(0, 0, 0, 0) 100%);
@@ -97,9 +97,9 @@
       font-weight: 700;
       letter-spacing: 0.07em;
       text-transform: uppercase;
-      color: #dbeafe;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #1e3a8a;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(15, 23, 42, 0.14);
       padding: 0.22rem 0.7rem;
       border-radius: 999px;
       margin-bottom: 0.7rem;
@@ -110,12 +110,13 @@
       font-size: clamp(1.5rem, 3.1vw, 1.98rem);
       font-weight: 800;
       letter-spacing: -0.02em;
+      color: #0f172a;
     }
 
     header p {
       margin: 0 auto;
       max-width: 630px;
-      color: #dbeafe;
+      color: #1e293b;
       font-size: 0.96rem;
     }
 
@@ -257,8 +258,19 @@
       font-size: 1.06rem;
       font-weight: 700;
       line-height: 1.4;
-      margin: 0.3rem 0 0.65rem;
+      margin: 0.3rem 0 0.7rem;
       color: var(--ink);
+    }
+
+    .noticia-img {
+      display: block;
+      width: 100%;
+      max-height: 300px;
+      object-fit: cover;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      margin-bottom: 0.8rem;
+      background: var(--surface-soft);
     }
 
     .detalles-grid {
@@ -396,28 +408,42 @@
       return `${d}/${m}/${y}`;
     }
 
+    function escaparAtributo(valor) {
+      return String(valor || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
     function renderTarjeta(item) {
       const fechaMostrar = item.fecha_legible || formatearFechaCorta(item.fecha_pub || item.fecha_boe);
       const categoria = item.tipo || 'Gobierno y País';
       const fuente = item.fuente || item.impulsor || 'Fuente informativa';
       const enfoque = item.enfoque ? ` · ${item.enfoque}` : '';
       const vigorHtml = item.entrada_vigor
-        ? `<div class="detalle-linea"><strong>Puesta en vigor / aplicación:</strong> ${item.entrada_vigor}</div>`
+        ? `<div class="detalle-linea"><strong>Puesta en vigor / aplicación:</strong> ${escaparAtributo(item.entrada_vigor)}</div>`
+        : '';
+
+      const imagenUrl = (item.imagen || '').trim();
+      const imagenHtml = imagenUrl && (imagenUrl.startsWith('https://') || imagenUrl.startsWith('http://'))
+        ? `<img class="noticia-img" src="${escaparAtributo(imagenUrl)}" alt="${escaparAtributo(item.titulo)}" loading="lazy" onerror="this.style.display='none'" />`
         : '';
 
       return `
         <article class="card">
           <div class="meta">
-            <span class="badge">${categoria}</span>
-            <span class="fecha-tag">${fechaMostrar}</span>
+            <span class="badge">${escaparAtributo(categoria)}</span>
+            <span class="fecha-tag">${escaparAtributo(fechaMostrar)}</span>
           </div>
-          <h3>${item.titulo}</h3>
+          <h3>${escaparAtributo(item.titulo)}</h3>
+          ${imagenHtml}
           <div class="detalles-grid">
-            <div class="detalle-linea"><strong>Fuente:</strong> ${fuente}${enfoque}</div>
+            <div class="detalle-linea"><strong>Fuente:</strong> ${escaparAtributo(fuente)}${escaparAtributo(enfoque)}</div>
             ${vigorHtml}
           </div>
-          <p class="resumen">${item.resumen || ''}</p>
-          <a class="link" href="${item.url}" target="_blank" rel="noopener">Leer noticia / texto original →</a>
+          <p class="resumen">${escaparAtributo(item.resumen || '')}</p>
+          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia / texto original →</a>
         </article>
       `;
     }
