@@ -1,17 +1,23 @@
 import json
 import os
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "")
 DATA_FILE = "leyes.json"
+DIAS_VENTANA = 7
 
 
 def cargar_historial():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            try:
+                datos = json.load(f)
+                if isinstance(datos, list):
+                    return datos
+            except Exception:
+                pass
     return []
 
 
@@ -20,8 +26,8 @@ def guardar_historial(datos):
         json.dump(datos, f, ensure_ascii=False, indent=2)
 
 
-def consultar_boe(fecha_str):
-    url = f"https://www.boe.es/datosabiertos/api/boe/sumario/{fecha_str}"
+def consultar_boe(fecha_yyyymmdd):
+    url = f"https://www.boe.es/datosabiertos/api/boe/sumario/{fecha_yyyymmdd}"
     req = urllib.request.Request(url, headers={"Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -35,11 +41,11 @@ def resumir_con_ia(titulo, departamento, rango):
         return {
             "tipo": rango,
             "impulsor": departamento,
-            "resumen": "Sin clave API configurada. Consulta el enlace oficial del BOE."
+            "resumen": "Sin clave API configurada. Consulta el enlace oficial del BOE.",
         }
 
     prompt = (
-        f"Analiza esta norma publicada hoy en el BOE de España:\n"
+        f"Analiza esta norma publicada en el BOE de España:\n"
         f"- Título: {titulo}\n"
         f"- Rango: {rango}\n"
         f"- Departamento: {departamento}\n\n"
@@ -49,13 +55,20 @@ def resumir_con_ia(titulo, departamento, rango):
         '3. "resumen": explicación clara y directa en máximo 3 líneas sobre qué cambia en la práctica para el ciudadano.'
     )
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={API_KEY}"
-    body = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"}
-    }).encode("utf-8")
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={API_KEY}"
+    )
+    body = json.dumps(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+    ).encode("utf-8")
 
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url, data=body, headers={"Content-Type": "application/json"}
+    )
     try:
         with urllib.request.urlopen(req, timeout=25) as resp:
             res = json.loads(resp.read().decode("utf-8"))
@@ -65,11 +78,11 @@ def resumir_con_ia(titulo, departamento, rango):
         return {
             "tipo": rango,
             "impulsor": departamento,
-            "resumen": titulo
+            "resumen": titulo,
         }
 
 
-def extraer_normas(sumario):
+def extraer_normas(sumario, fecha_iso, fecha_legible):
     normas = []
     if not sumario or "data" not in sumario:
         return normas
@@ -103,53 +116,90 @@ def extraer_normas(sumario):
                         items = [items]
 
                     for item in items:
-                        normas.append({
-                            "id": item.get("identificador"),
-                            "titulo": item.get("titulo"),
-                            "rango": rango,
-                            "departamento": nombre_dep,
-                            "url_pdf": item.get("url_pdf", {}).get("#text", "") if isinstance(item.get("url_pdf"), dict) else "",
-                            "url_html": item.get("url_html", {}).get("#text", "") if isinstance(item.get("url_html"), dict) else ""
-                        })
+                        normas.append(
+                            {
+                                "id": item.get("identificador"),
+                                "titulo": item.get("titulo"),
+                                "rango": rango,
+                                "departamento": nombre_dep,
+                                "fecha_boe": fecha_iso,
+                                "fecha_legible": fecha_legible,
+                            }
+                        )
     return normas
 
 
 def main():
     ahora = datetime.now(ZoneInfo("Europe/Madrid"))
-    fecha_api = ahora.strftime("%Y%m%d")
-    fecha_legible = ahora.strftime("%d/%m/%Y · %H:%M")
+    hoy_fecha = ahora.date()
+    fecha_minima_iso = (hoy_fecha - timedelta(days=DIAS_VENTANA - 1)).isoformat()
 
     historial = cargar_historial()
-    ids_existentes = {item["id"] for item in historial}
 
-    sumario = consultar_boe(fecha_api)
-    normas_hoy = extraer_normas(sumario)
+    # Normalizar registros antiguos si venían de una versión previa
+    historial_filtrado = []
+    for item in historial:
+        fecha_iso = item.get("fecha_boe")
+        if not fecha_iso and isinstance(item.get("fecha"), str) and "/" in item["fecha"]:
+            try:
+                parte_fecha = item["fecha"].split("·")[0].strip()
+                fecha_iso = datetime.strptime(parte_fecha, "%d/%m/%Y").date().isoformat()
+                item["fecha_boe"] = fecha_iso
+            except Exception:
+                fecha_iso = None
+        if not item.get("fecha_legible") and item.get("fecha"):
+            item["fecha_legible"] = item["fecha"]
+        if fecha_iso and fecha_iso >= fecha_minima_iso:
+            historial_filtrado.append(item)
 
-    nuevas = 0
-    for n in normas_hoy:
-        if not n["id"] or n["id"] in ids_existentes:
-            continue
+    ids_existentes = {item["id"] for item in historial_filtrado if item.get("id")}
+    nuevas_anadidas = 0
 
-        analisis = resumir_con_ia(n["titulo"], n["departamento"], n["rango"])
-        ficha = {
-            "id": n["id"],
-            "titulo": n["titulo"],
-            "fecha": fecha_legible,
-            "rango": n["rango"],
-            "tipo": analisis.get("tipo", n["rango"]),
-            "impulsor": analisis.get("impulsor", n["departamento"]),
-            "resumen": analisis.get("resumen", ""),
-            "url": f"https://www.boe.es/diario_boe/txt.php?id={n['id']}"
-        }
-        historial.insert(0, ficha)
-        ids_existentes.add(n["id"])
-        nuevas += 1
+    # Revisar de más antiguo a más reciente dentro de los últimos 7 días
+    for offset in range(DIAS_VENTANA - 1, -1, -1):
+        dia_obj = hoy_fecha - timedelta(days=offset)
+        fecha_yyyymmdd = dia_obj.strftime("%Y%m%d")
+        fecha_iso = dia_obj.isoformat()
+        fecha_legible = dia_obj.strftime("%d/%m/%Y")
 
-    if nuevas > 0 or not os.path.exists(DATA_FILE):
-        guardar_historial(historial[:200])
-        print(f"Guardadas {nuevas} novedades.")
+        sumario = consultar_boe(fecha_yyyymmdd)
+        normas_dia = extraer_normas(sumario, fecha_iso, fecha_legible)
+
+        for n in normas_dia:
+            if not n["id"] or n["id"] in ids_existentes:
+                continue
+
+            analisis = resumir_con_ia(n["titulo"], n["departamento"], n["rango"])
+            ficha = {
+                "id": n["id"],
+                "titulo": n["titulo"],
+                "fecha_boe": fecha_iso,
+                "fecha_legible": fecha_legible,
+                "rango": n["rango"],
+                "tipo": analisis.get("tipo", n["rango"]),
+                "impulsor": analisis.get("impulsor", n["departamento"]),
+                "resumen": analisis.get("resumen", ""),
+                "url": f"https://www.boe.es/diario_boe/txt.php?id={n['id']}",
+            }
+            historial_filtrado.append(ficha)
+            ids_existentes.add(n["id"])
+            nuevas_anadidas += 1
+
+    # Ordenar de más reciente a más antiguo y conservar solo la ventana de 7 días
+    historial_final = [
+        item for item in historial_filtrado
+        if item.get("fecha_boe") and item["fecha_boe"] >= fecha_minima_iso
+    ]
+    historial_final.sort(
+        key=lambda x: (x.get("fecha_boe", ""), x.get("id", "")),
+        reverse=True,
+    )
+
+    if nuevas_anadidas > 0 or len(historial_final) != len(historial) or not os.path.exists(DATA_FILE):
+        guardar_historial(historial_final)
+        print(f"Guardado historial de {DIAS_VENTANA} días ({len(historial_final)} normas; {nuevas_anadidas} nuevas).")
     else:
-        print("Sin novedades.")
+        print("Sin cambios en la ventana de 7 días.")
 
 
 if __name__ == "__main__":
