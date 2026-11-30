@@ -1,6 +1,7 @@
 import json
 import os
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -26,22 +27,29 @@ def guardar_historial(datos):
         json.dump(datos, f, ensure_ascii=False, indent=2)
 
 
-def consultar_boe(fecha_yyyymmdd):
+def descargar_sumario_crudo(fecha_yyyymmdd):
     url = f"https://www.boe.es/datosabiertos/api/boe/sumario/{fecha_yyyymmdd}"
-    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/json, application/xml;q=0.9, */*;q=0.8",
+            "User-Agent": "Mozilla/5.0",
+        },
+    )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except Exception:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            return resp.read().decode("utf-8", errors="replace")
+    except Exception as e:
+        print(f"Error consultando BOE {fecha_yyyymmdd}: {e}")
         return None
 
 
 def resumir_con_ia(titulo, departamento, rango):
     if not API_KEY:
         return {
-            "tipo": rango,
-            "impulsor": departamento,
-            "resumen": "Sin clave API configurada. Consulta el enlace oficial del BOE.",
+            "tipo": rango or "Disposición",
+            "impulsor": departamento or "BOE",
+            "resumen": titulo,
         }
 
     prompt = (
@@ -76,57 +84,106 @@ def resumir_con_ia(titulo, departamento, rango):
             return json.loads(texto)
     except Exception:
         return {
-            "tipo": rango,
-            "impulsor": departamento,
+            "tipo": rango or "Disposición",
+            "impulsor": departamento or "BOE",
             "resumen": titulo,
         }
 
 
-def extraer_normas(sumario, fecha_iso, fecha_legible):
+def extraer_desde_xml(texto_xml, fecha_iso, fecha_legible):
     normas = []
-    if not sumario or "data" not in sumario:
+    try:
+        raiz = ET.fromstring(texto_xml)
+    except ET.ParseError as e:
+        print(f"Error parseando XML {fecha_iso}: {e}")
         return normas
 
-    diario = sumario["data"].get("sumario", {}).get("diario", [])
-    if isinstance(diario, dict):
-        diario = [diario]
+    # Recorre el árbol XML conservando departamento y epígrafe más cercanos
+    def recorrer(elem, depto, rango):
+        tag = elem.tag.split("}")[-1]
+        if tag == "departamento":
+            depto = elem.attrib.get("nombre") or depto
+        elif tag == "epigrafe":
+            rango = elem.attrib.get("nombre") or rango
 
-    for d in diario:
-        secciones = d.get("seccion", [])
-        if isinstance(secciones, dict):
-            secciones = [secciones]
+        if tag == "item":
+            ident = (elem.findtext("identificador") or "").strip()
+            titulo = (elem.findtext("titulo") or "").strip()
+            if ident and titulo:
+                normas.append(
+                    {
+                        "id": ident,
+                        "titulo": titulo,
+                        "rango": rango or "Disposición",
+                        "departamento": depto or "Estado",
+                        "fecha_boe": fecha_iso,
+                        "fecha_legible": fecha_legible,
+                    }
+                )
+            return
 
-        for sec in secciones:
-            if sec.get("@codigo") != "1":  # Solo Sección I: Disposiciones generales
-                continue
-            deptos = sec.get("departamento", [])
-            if isinstance(deptos, dict):
-                deptos = [deptos]
+        for hijo in elem:
+            recorrer(hijo, depto, rango)
 
-            for dep in deptos:
-                nombre_dep = dep.get("@nombre", "Estado")
-                epigrafes = dep.get("epigrafe", [])
-                if isinstance(epigrafes, dict):
-                    epigrafes = [epigrafes]
-
-                for epi in epigrafes:
-                    rango = epi.get("@nombre", "Disposición")
-                    items = epi.get("item", [])
-                    if isinstance(items, dict):
-                        items = [items]
-
-                    for item in items:
-                        normas.append(
-                            {
-                                "id": item.get("identificador"),
-                                "titulo": item.get("titulo"),
-                                "rango": rango,
-                                "departamento": nombre_dep,
-                                "fecha_boe": fecha_iso,
-                                "fecha_legible": fecha_legible,
-                            }
-                        )
+    recorrer(raiz, "Estado", "Disposición")
     return normas
+
+
+def extraer_desde_json(nodo, fecha_iso, fecha_legible, depto_actual, rango_actual, salida):
+    if isinstance(nodo, list):
+        for elem in nodo:
+            extraer_desde_json(elem, fecha_iso, fecha_legible, depto_actual, rango_actual, salida)
+        return
+    if not isinstance(nodo, dict):
+        return
+
+    nuevo_depto = nodo.get("@nombre") or depto_actual
+    if "epigrafe" in nodo:
+        rango_actual = nodo.get("@nombre") or rango_actual
+
+    if "identificador" in nodo and "titulo" in nodo:
+        ident = str(nodo.get("identificador") or "").strip()
+        titulo = str(nodo.get("titulo") or "").strip()
+        if ident and titulo:
+            salida.append(
+                {
+                    "id": ident,
+                    "titulo": titulo,
+                    "rango": rango_actual or "Disposición",
+                    "departamento": nuevo_depto or "Estado",
+                    "fecha_boe": fecha_iso,
+                    "fecha_legible": fecha_legible,
+                }
+            )
+        return
+
+    for clave, valor in nodo.items():
+        if clave == "departamento" and isinstance(valor, dict):
+            extraer_desde_json(
+                valor, fecha_iso, fecha_legible, valor.get("@nombre", nuevo_depto), rango_actual, salida
+            )
+        elif clave == "epigrafe" and isinstance(valor, dict):
+            extraer_desde_json(
+                valor, fecha_iso, fecha_legible, nuevo_depto, valor.get("@nombre", rango_actual), salida
+            )
+        else:
+            extraer_desde_json(valor, fecha_iso, fecha_legible, nuevo_depto, rango_actual, salida)
+
+
+def extraer_normas(crudo, fecha_iso, fecha_legible):
+    if not crudo:
+        return []
+    limpio = crudo.lstrip()
+    if limpio.startswith("{") or limpio.startswith("["):
+        try:
+            datos_json = json.loads(limpio)
+            normas = []
+            base = datos_json.get("data", datos_json) if isinstance(datos_json, dict) else datos_json
+            extraer_desde_json(base, fecha_iso, fecha_legible, "Estado", "Disposición", normas)
+            return normas
+        except Exception:
+            pass
+    return extraer_desde_xml(limpio, fecha_iso, fecha_legible)
 
 
 def main():
@@ -135,38 +192,25 @@ def main():
     fecha_minima_iso = (hoy_fecha - timedelta(days=DIAS_VENTANA - 1)).isoformat()
 
     historial = cargar_historial()
-
-    # Normalizar registros antiguos si venían de una versión previa
-    historial_filtrado = []
-    for item in historial:
-        fecha_iso = item.get("fecha_boe")
-        if not fecha_iso and isinstance(item.get("fecha"), str) and "/" in item["fecha"]:
-            try:
-                parte_fecha = item["fecha"].split("·")[0].strip()
-                fecha_iso = datetime.strptime(parte_fecha, "%d/%m/%Y").date().isoformat()
-                item["fecha_boe"] = fecha_iso
-            except Exception:
-                fecha_iso = None
-        if not item.get("fecha_legible") and item.get("fecha"):
-            item["fecha_legible"] = item["fecha"]
-        if fecha_iso and fecha_iso >= fecha_minima_iso:
-            historial_filtrado.append(item)
-
+    historial_filtrado = [
+        item for item in historial
+        if item.get("fecha_boe") and item["fecha_boe"] >= fecha_minima_iso
+    ]
     ids_existentes = {item["id"] for item in historial_filtrado if item.get("id")}
     nuevas_anadidas = 0
 
-    # Revisar de más antiguo a más reciente dentro de los últimos 7 días
     for offset in range(DIAS_VENTANA - 1, -1, -1):
         dia_obj = hoy_fecha - timedelta(days=offset)
         fecha_yyyymmdd = dia_obj.strftime("%Y%m%d")
         fecha_iso = dia_obj.isoformat()
         fecha_legible = dia_obj.strftime("%d/%m/%Y")
 
-        sumario = consultar_boe(fecha_yyyymmdd)
-        normas_dia = extraer_normas(sumario, fecha_iso, fecha_legible)
+        crudo = descargar_sumario_crudo(fecha_yyyymmdd)
+        normas_dia = extraer_normas(crudo, fecha_iso, fecha_legible)
+        print(f"Día {fecha_iso}: {len(normas_dia)} disposiciones detectadas.")
 
         for n in normas_dia:
-            if not n["id"] or n["id"] in ids_existentes:
+            if n["id"] in ids_existentes:
                 continue
 
             analisis = resumir_con_ia(n["titulo"], n["departamento"], n["rango"])
@@ -185,19 +229,14 @@ def main():
             ids_existentes.add(n["id"])
             nuevas_anadidas += 1
 
-    # Ordenar de más reciente a más antiguo y conservar solo la ventana de 7 días
-    historial_final = [
-        item for item in historial_filtrado
-        if item.get("fecha_boe") and item["fecha_boe"] >= fecha_minima_iso
-    ]
-    historial_final.sort(
+    historial_filtrado.sort(
         key=lambda x: (x.get("fecha_boe", ""), x.get("id", "")),
         reverse=True,
     )
 
-    if nuevas_anadidas > 0 or len(historial_final) != len(historial) or not os.path.exists(DATA_FILE):
-        guardar_historial(historial_final)
-        print(f"Guardado historial de {DIAS_VENTANA} días ({len(historial_final)} normas; {nuevas_anadidas} nuevas).")
+    if nuevas_anadidas > 0 or len(historial_filtrado) != len(historial) or not os.path.exists(DATA_FILE):
+        guardar_historial(historial_filtrado)
+        print(f"Guardado historial de {DIAS_VENTANA} días ({len(historial_filtrado)} normas; {nuevas_anadidas} nuevas).")
     else:
         print("Sin cambios en la ventana de 7 días.")
 
