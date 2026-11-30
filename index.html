@@ -48,11 +48,11 @@
     }
 
     /* Escudo PNG transparente cortado a la mitad por el borde derecho */
-    .bg-escudo {
+   .bg-escudo {
       position: fixed;
-      top: 50%;
+      top: 63%;
       right: 0;
-      width: min(56vw, 460px);
+      width: min(48vw, 390px);
       aspect-ratio: 1 / 1;
       transform: translate(50%, -50%);
       background-image: url("escudo-fondo.png");
@@ -63,6 +63,13 @@
       pointer-events: none;
       user-select: none;
       z-index: 0;
+    }
+
+    @media (max-width: 640px) {
+      .bg-escudo {
+        top: 65%;
+        width: min(64vw, 280px);
+      }
     }
 
     @media (max-width: 640px) {
