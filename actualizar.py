@@ -8,6 +8,39 @@ from zoneinfo import ZoneInfo
 API_KEY = os.environ.get("GEMINI_API_KEY", "")
 DATA_FILE = "leyes.json"
 DIAS_VENTANA = 7
+MAX_RESUMENES_POR_EJECUCION = 25
+
+RANGOS_RELEVANTES = (
+    "ley",
+    "real decreto",
+    "decreto-ley",
+    "decreto legislativo",
+    "orden",
+    "resolución",
+    "circular",
+    "acuerdo",
+    "instrumento de ratificación",
+)
+
+PALABRAS_RUIDO = (
+    "subvención",
+    "subvenciones",
+    "convocatoria",
+    "beca",
+    "becas",
+    "nombramiento",
+    "cese",
+    "destino",
+    "vacante",
+    "oposición",
+    "concurso",
+    "notificación",
+    "emplazamiento",
+    "licitación",
+    "adjudicación",
+    "extravío",
+    "pérdida de título",
+)
 
 
 def cargar_historial():
@@ -44,23 +77,68 @@ def descargar_sumario_crudo(fecha_yyyymmdd):
         return None
 
 
+def es_norma_relevante(titulo, rango):
+    t = (titulo or "").strip().lower()
+    r = (rango or "").strip().lower()
+
+    # Evitar entradas vacías, muy cortas o meros topónimos/nombres sueltos
+    if len(t) < 25 or len(t.split()) < 4:
+        return False
+
+    # Descartar ruido administrativo habitual
+    if any(palabra in t for palabra in PALABRAS_RUIDO):
+        return False
+
+    # Priorizar rangos normativos o palabras clave de cambio legal
+    if any(rk in r for rk in RANGOS_RELEVANTES):
+        return True
+
+    claves_legales = (
+        "ley ",
+        "real decreto",
+        "modificación",
+        "modifica",
+        "reforma",
+        "deroga",
+        "derogación",
+        "reglamento",
+        "régimen",
+        "impuesto",
+        "fiscal",
+        "salario",
+        "pensión",
+        "pensiones",
+        "vivienda",
+        "tráfico",
+        "seguridad social",
+        "consumidores",
+        "derechos",
+    )
+    return any(ck in t for ck in claves_legales)
+
+
 def resumir_con_ia(titulo, departamento, rango):
+    fallback = {
+        "tipo": "Real Decreto / Orden",
+        "impulsor": departamento or "Administración General del Estado",
+        "resumen": "Resumen automático no disponible en este momento. Revisa el texto oficial en el BOE para ver los detalles.",
+    }
+
     if not API_KEY:
-        return {
-            "tipo": rango or "Disposición",
-            "impulsor": departamento or "BOE",
-            "resumen": titulo,
-        }
+        return fallback
 
     prompt = (
-        f"Analiza esta norma publicada en el BOE de España:\n"
+        "Eres un analista jurídico que explica leyes españolas a ciudadanos de a pie.\n"
+        "Evalúa si esta norma publicada en el BOE tiene un impacto real (positivo o negativo) "
+        "para los ciudadanos, trabajadores, empresas o derechos/obligaciones generales.\n\n"
         f"- Título: {titulo}\n"
         f"- Rango: {rango}\n"
         f"- Departamento: {departamento}\n\n"
-        "Devuelve SOLO un JSON válido (sin bloques markdown) con exactamente estas 3 claves:\n"
-        '1. "tipo": clasifícalo en "Nueva Ley", "Reforma", "Derogación" o "Real Decreto / Orden".\n'
-        '2. "impulsor": quién lo aprueba o impulsa de forma clara (ej: Gobierno / Ministerio de...).\n'
-        '3. "resumen": explicación clara y directa en máximo 3 líneas sobre qué cambia en la práctica para el ciudadano.'
+        "Devuelve SOLO un JSON válido (sin markdown) con estas 4 claves exactas:\n"
+        '1. "relevante": true si afecta a ciudadanos/normativa general; false si es un trámite interno o menor.\n'
+        '2. "tipo": uno de estos valores exactos: "Nueva Ley", "Reforma", "Derogación" o "Real Decreto / Orden".\n'
+        '3. "impulsor": quién aprueba o impulsa la norma de forma clara (ej: "Cortes Generales", "Gobierno", "Ministerio de Hacienda").\n'
+        '4. "resumen": en 2 o 3 frases muy claras y directas (nunca repitas literalmente el título), explica qué cambia y cómo puede favorecer o perjudicar al ciudadano.'
     )
 
     url = (
@@ -81,13 +159,29 @@ def resumir_con_ia(titulo, departamento, rango):
         with urllib.request.urlopen(req, timeout=25) as resp:
             res = json.loads(resp.read().decode("utf-8"))
             texto = res["candidates"][0]["content"]["parts"][0]["text"]
-            return json.loads(texto)
-    except Exception:
-        return {
-            "tipo": rango or "Disposición",
-            "impulsor": departamento or "BOE",
-            "resumen": titulo,
-        }
+            data = json.loads(texto)
+            if not isinstance(data, dict):
+                return fallback
+
+            resumen_limpio = str(data.get("resumen") or "").strip()
+            if not resumen_limpio or resumen_limpio.lower() == (titulo or "").strip().lower():
+                resumen_limpio = fallback["resumen"]
+
+            tipo_val = str(data.get("tipo") or "").strip()
+            if tipo_val not in {"Nueva Ley", "Reforma", "Derogación", "Real Decreto / Orden"}:
+                tipo_val = fallback["tipo"]
+
+            impulsor_val = str(data.get("impulsor") or departamento or "Estado").strip()
+
+            return {
+                "relevante": bool(data.get("relevante", True)),
+                "tipo": tipo_val,
+                "impulsor": impulsor_val,
+                "resumen": resumen_limpio,
+            }
+    except Exception as e:
+        print(f"Aviso Gemini en norma '{titulo[:50]}...': {e}")
+        return {**fallback, "relevante": True}
 
 
 def extraer_desde_xml(texto_xml, fecha_iso, fecha_legible):
@@ -98,7 +192,6 @@ def extraer_desde_xml(texto_xml, fecha_iso, fecha_legible):
         print(f"Error parseando XML {fecha_iso}: {e}")
         return normas
 
-    # Recorre el árbol XML conservando departamento y epígrafe más cercanos
     def recorrer(elem, depto, rango):
         tag = elem.tag.split("}")[-1]
         if tag == "departamento":
@@ -108,7 +201,7 @@ def extraer_desde_xml(texto_xml, fecha_iso, fecha_legible):
 
         if tag == "item":
             ident = (elem.findtext("identificador") or "").strip()
-            titulo = (elem.findtext("titulo") or "").strip()
+            titulo = " ".join((elem.findtext("titulo") or "").split())
             if ident and titulo:
                 normas.append(
                     {
@@ -143,7 +236,7 @@ def extraer_desde_json(nodo, fecha_iso, fecha_legible, depto_actual, rango_actua
 
     if "identificador" in nodo and "titulo" in nodo:
         ident = str(nodo.get("identificador") or "").strip()
-        titulo = str(nodo.get("titulo") or "").strip()
+        titulo = " ".join(str(nodo.get("titulo") or "").split())
         if ident and titulo:
             salida.append(
                 {
@@ -192,12 +285,27 @@ def main():
     fecha_minima_iso = (hoy_fecha - timedelta(days=DIAS_VENTANA - 1)).isoformat()
 
     historial = cargar_historial()
-    historial_filtrado = [
-        item for item in historial
-        if item.get("fecha_boe") and item["fecha_boe"] >= fecha_minima_iso
-    ]
-    ids_existentes = {item["id"] for item in historial_filtrado if item.get("id")}
+
+    # Limpiar registros antiguos o basura previa (como títulos cortos o duplicados)
+    historial_limpio = []
+    vistos_limpios = set()
+    for item in historial:
+        if not isinstance(item, dict):
+            continue
+        f_boe = item.get("fecha_boe")
+        ident = item.get("id")
+        tit = " ".join(str(item.get("titulo") or "").split())
+        if not f_boe or f_boe < fecha_minima_iso or not ident or ident in vistos_limpios:
+            continue
+        if len(tit) < 25 or len(tit.split()) < 4:
+            continue
+        item["titulo"] = tit
+        historial_limpio.append(item)
+        vistos_limpios.add(ident)
+
+    ids_evaluados = set(vistos_limpios)
     nuevas_anadidas = 0
+    resumenes_hechos = 0
 
     for offset in range(DIAS_VENTANA - 1, -1, -1):
         dia_obj = hoy_fecha - timedelta(days=offset)
@@ -207,38 +315,45 @@ def main():
 
         crudo = descargar_sumario_crudo(fecha_yyyymmdd)
         normas_dia = extraer_normas(crudo, fecha_iso, fecha_legible)
-        print(f"Día {fecha_iso}: {len(normas_dia)} disposiciones detectadas.")
+        candidatas = [n for n in normas_dia if es_norma_relevante(n["titulo"], n["rango"])]
+        print(f"Día {fecha_iso}: {len(candidatas)} normas candidatas de {len(normas_dia)} entradas.")
 
-        for n in normas_dia:
-            if n["id"] in ids_existentes:
+        for n in candidatas:
+            if n["id"] in ids_evaluados:
+                continue
+            if resumenes_hechos >= MAX_RESUMENES_POR_EJECUCION:
+                break
+
+            ids_evaluados.add(n["id"])
+            resumenes_hechos += 1
+            analisis = resumir_con_ia(n["titulo"], n["departamento"], n["rango"])
+
+            if not analisis.get("relevante", True):
                 continue
 
-            analisis = resumir_con_ia(n["titulo"], n["departamento"], n["rango"])
             ficha = {
                 "id": n["id"],
                 "titulo": n["titulo"],
                 "fecha_boe": fecha_iso,
                 "fecha_legible": fecha_legible,
-                "rango": n["rango"],
-                "tipo": analisis.get("tipo", n["rango"]),
-                "impulsor": analisis.get("impulsor", n["departamento"]),
-                "resumen": analisis.get("resumen", ""),
+                "tipo": analisis["tipo"],
+                "impulsor": analisis["impulsor"],
+                "resumen": analisis["resumen"],
                 "url": f"https://www.boe.es/diario_boe/txt.php?id={n['id']}",
             }
-            historial_filtrado.append(ficha)
-            ids_existentes.add(n["id"])
+            historial_limpio.append(ficha)
             nuevas_anadidas += 1
 
-    historial_filtrado.sort(
+    historial_limpio.sort(
         key=lambda x: (x.get("fecha_boe", ""), x.get("id", "")),
         reverse=True,
     )
 
-    if nuevas_anadidas > 0 or len(historial_filtrado) != len(historial) or not os.path.exists(DATA_FILE):
-        guardar_historial(historial_filtrado)
-        print(f"Guardado historial de {DIAS_VENTANA} días ({len(historial_filtrado)} normas; {nuevas_anadidas} nuevas).")
+    if nuevas_anadidas > 0 or len(historial_limpio) != len(historial) or not os.path.exists(DATA_FILE):
+        guardar_historial(historial_limpio)
+        print(f"Guardado historial limpio ({len(historial_limpio)} normas relevantes; {nuevas_anadidas} nuevas).")
     else:
-        print("Sin cambios en la ventana de 7 días.")
+        print("Sin cambios relevantes en la ventana de 7 días.")
 
 
 if __name__ == "__main__":
