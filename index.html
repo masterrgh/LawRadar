@@ -402,6 +402,12 @@
       return `${map.year}-${map.month}-${map.day}`;
     }
 
+    function restarDiasISO(iso, dias) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const fecha = new Date(Date.UTC(y, m - 1, d - dias));
+      return fecha.toISOString().slice(0, 10);
+    }
+
     function formatearFechaCorta(iso) {
       if (!iso || !iso.includes('-')) return iso || '';
       const [y, m, d] = iso.split('-');
@@ -469,6 +475,7 @@
 
     function render() {
       const hoyISO = obtenerHoyMadridISO();
+      const limiteSieteDiasISO = restarDiasISO(hoyISO, 7);
       document.getElementById('fecha-hoy-texto').textContent = formatearFechaCorta(hoyISO);
 
       const q = document.getElementById('buscador').value.toLowerCase().trim();
@@ -490,9 +497,17 @@
       };
 
       const fechaItem = item => item.fecha_pub || item.fecha_boe || '';
+
+      // Solo noticias del día de hoy
       const normasHoyTodos = datos.filter(item => fechaItem(item) === hoyISO);
       const normasHoyFiltradas = normasHoyTodos.filter(cumpleFiltro);
-      const historialFiltrado = datos.filter(cumpleFiltro);
+
+      // Solo noticias de los últimos 7 días anteriores a hoy (excluye hoy; al pasar el día, las de hoy pasan aquí)
+      const ultimosSieteDiasTodos = datos.filter(item => {
+        const f = fechaItem(item);
+        return f && f < hoyISO && f >= limiteSieteDiasISO;
+      });
+      const historialFiltrado = ultimosSieteDiasTodos.filter(cumpleFiltro);
 
       const contHoy = document.getElementById('lista-hoy');
       if (normasHoyTodos.length === 0) {
@@ -504,7 +519,9 @@
       }
 
       document.getElementById('contador-historial').textContent =
-        hayFiltro ? `${historialFiltrado.length} de ${datos.length} noticias` : `${historialFiltrado.length} noticias`;
+        hayFiltro
+          ? `${historialFiltrado.length} de ${ultimosSieteDiasTodos.length} noticias`
+          : `${historialFiltrado.length} noticias`;
 
       const contHist = document.getElementById('lista-historial');
       if (historialFiltrado.length === 0) {
