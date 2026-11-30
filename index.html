@@ -3,78 +3,211 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Radar Legislativo · España</title>
+  <title>Radar Legislativo y de Gobierno · España</title>
   <style>
     :root {
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
+      --bg-top: #f1f5f9;
+      --bg-bottom: #e2e8f0;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
       --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #1d4ed8;
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.09), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
       --warn-bg: #fffbeb;
-      --warn-border: #fde68a;
+      --warn-border: #fcd34d;
       --warn-text: #92400e;
+      --radius-lg: 16px;
+      --radius-md: 10px;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.55;
+      min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, var(--bg-top) 0%, #f8fafc 45%, var(--bg-bottom) 100%);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
     }
+
     header {
-      background: #0f172a;
-      color: #fff;
-      padding: 2rem 1rem;
+      background: radial-gradient(circle at top right, #1e3a8a 0%, #0f172a 60%, #090d16 100%);
+      color: #ffffff;
+      padding: 2.5rem 1.25rem 2.75rem;
       text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
     }
-    header h1 { margin: 0 0 0.4rem; font-size: 1.6rem; }
-    header p { margin: 0; color: #cbd5e1; font-size: 0.95rem; }
-    .container { max-width: 820px; margin: 1.5rem auto; padding: 0 1rem; }
+
+    .header-inner {
+      max-width: 840px;
+      margin: 0 auto;
+    }
+
+    .header-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #93c5fd;
+      background: rgba(37, 99, 235, 0.22);
+      border: 1px solid rgba(147, 197, 253, 0.28);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+    }
+
+    header h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.55rem, 3.2vw, 2.05rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    header p {
+      margin: 0 auto;
+      max-width: 620px;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+    }
+
+    .container {
+      max-width: 840px;
+      margin: -1.25rem auto 3rem;
+      padding: 0 1rem;
+    }
+
     .controls {
       display: flex;
       gap: 0.75rem;
       flex-wrap: wrap;
-      margin-bottom: 1.75rem;
-    }
-    input, select {
-      padding: 0.65rem 0.9rem;
+      background: var(--surface);
+      padding: 0.85rem;
+      border-radius: var(--radius-lg);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.95rem;
-      background: #fff;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 2.25rem;
     }
-    input { flex: 1; min-width: 220px; }
-    section.bloque { margin-bottom: 2.25rem; }
+
+    input,
+    select {
+      padding: 0.7rem 0.95rem;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      font-size: 0.94rem;
+      font-family: inherit;
+      background: var(--surface-soft);
+      color: var(--ink);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    input {
+      flex: 1 1 240px;
+    }
+
+    select {
+      min-width: 195px;
+      cursor: pointer;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      background: var(--surface);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+
+    section.bloque {
+      margin-bottom: 2.5rem;
+    }
+
     .bloque-header {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 0.75rem;
-      border-bottom: 2px solid var(--border);
-      padding-bottom: 0.5rem;
-      margin-bottom: 1rem;
+      padding-bottom: 0.65rem;
+      margin-bottom: 1.15rem;
+      border-bottom: 1px solid var(--border-strong);
     }
-    .bloque-header h2 { margin: 0; font-size: 1.2rem; }
-    .bloque-sub { font-size: 0.85rem; color: var(--muted); }
+
+    .bloque-header h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 750;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .bloque-sub {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+    }
+
     .aviso-hoy {
-      background: var(--warn-bg);
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
       border: 1px solid var(--warn-border);
       color: var(--warn-text);
-      border-radius: 10px;
-      padding: 0.95rem 1.15rem;
+      border-radius: var(--radius-lg);
+      padding: 1.1rem 1.3rem;
       font-size: 0.95rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-sm);
     }
+
     .card {
-      background: var(--card);
+      position: relative;
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.25rem;
-      margin-bottom: 1rem;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-lg);
+      padding: 1.35rem 1.45rem;
+      margin-bottom: 1.05rem;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
     }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card[data-tipo="Nueva Ley"] {
+      border-left-color: #059669;
+    }
+    .card[data-tipo="Reforma"] {
+      border-left-color: #2563eb;
+    }
+    .card[data-tipo="Derogación"] {
+      border-left-color: #dc2626;
+    }
+    .card[data-tipo="Gobierno y Elecciones"] {
+      border-left-color: #7c3aed;
+    }
+    .card[data-tipo="Real Decreto / Orden"] {
+      border-left-color: #d97706;
+    }
+
     .meta {
       display: flex;
       justify-content: space-between;
@@ -83,52 +216,129 @@
       gap: 0.5rem;
       font-size: 0.82rem;
       color: var(--muted);
-      margin-bottom: 0.45rem;
+      margin-bottom: 0.6rem;
     }
+
     .badge {
-      background: #eff6ff;
-      color: var(--accent);
-      font-weight: 600;
-      padding: 0.2rem 0.65rem;
+      font-weight: 700;
+      font-size: 0.76rem;
+      letter-spacing: 0.02em;
+      padding: 0.25rem 0.72rem;
       border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
     }
-    .card h3 { font-size: 1.05rem; margin: 0.35rem 0 0.5rem; }
-    .impulsor {
+
+    .badge[data-tipo="Nueva Ley"] {
+      background: #ecfdf5;
+      color: #047857;
+    }
+    .badge[data-tipo="Reforma"] {
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .badge[data-tipo="Derogación"] {
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+    .badge[data-tipo="Gobierno y Elecciones"] {
+      background: #f5f3ff;
+      color: #6d28d9;
+    }
+    .badge[data-tipo="Real Decreto / Orden"] {
+      background: #fffbeb;
+      color: #b45309;
+    }
+
+    .fecha-tag {
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .card h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      line-height: 1.4;
+      margin: 0.35rem 0 0.7rem;
+      color: var(--ink);
+    }
+
+    .detalles-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.32rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.65rem 0.85rem;
+      margin-bottom: 0.8rem;
       font-size: 0.86rem;
-      color: #475569;
-      font-weight: 600;
-      margin-bottom: 0.55rem;
+      color: var(--ink-secondary);
     }
+
+    .detalle-linea strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
     .resumen {
-      margin: 0 0 0.9rem;
-      color: #1e293b;
-      font-size: 0.95rem;
+      margin: 0 0 1rem;
+      color: var(--ink-secondary);
+      font-size: 0.96rem;
     }
+
     .link {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
       font-size: 0.88rem;
-      color: var(--accent);
+      color: var(--primary);
       text-decoration: none;
-      font-weight: 600;
+      font-weight: 700;
+      padding: 0.35rem 0.7rem;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
-    .link:hover { text-decoration: underline; }
-    .empty { text-align: center; color: var(--muted); padding: 1.75rem 1rem; }
+
+    .link:hover {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 2rem 1.25rem;
+      font-size: 0.94rem;
+    }
   </style>
 </head>
 <body>
   <header>
-    <h1>Radar Legislativo de España</h1>
-    <p>Leyes, reformas, derogaciones y decretos con impacto ciudadano en lenguaje claro</p>
+    <div class="header-inner">
+      <span class="header-tag">BOE · Seguimiento automatizado</span>
+      <h1>Radar Legislativo y de Gobierno</h1>
+      <p>Leyes, reformas, derogaciones, entrada en vigor, Gobierno y elecciones en lenguaje claro</p>
+    </div>
   </header>
 
   <main class="container">
     <div class="controls">
-      <input type="search" id="buscador" placeholder="Buscar por tema (ej. vivienda, impuestos, pensiones, tráfico...)" />
-      <select id="filtroTipo">
+      <input
+        type="search"
+        id="buscador"
+        placeholder="Buscar por tema (ej. ley, reforma, deroga, gobierno, elecciones, vigor...)"
+      />
+      <select id="filtroTipo" aria-label="Filtrar por tipo de novedad">
         <option value="">Todos los tipos</option>
         <option value="Nueva Ley">Nueva Ley</option>
         <option value="Reforma">Reforma</option>
         <option value="Derogación">Derogación</option>
+        <option value="Gobierno y Elecciones">Gobierno y Elecciones</option>
         <option value="Real Decreto / Orden">Real Decreto / Orden</option>
       </select>
     </div>
@@ -138,7 +348,9 @@
         <h2>Hoy</h2>
         <span class="bloque-sub" id="fecha-hoy-texto"></span>
       </div>
-      <div id="lista-hoy">Cargando novedades de hoy...</div>
+      <div id="lista-hoy">
+        <div class="empty">Cargando novedades de hoy...</div>
+      </div>
     </section>
 
     <section class="bloque" id="seccion-historial">
@@ -146,7 +358,9 @@
         <h2>Últimos 7 días</h2>
         <span class="bloque-sub" id="contador-historial"></span>
       </div>
-      <div id="lista-historial">Cargando historial...</div>
+      <div id="lista-historial">
+        <div class="empty">Cargando historial...</div>
+      </div>
     </section>
   </main>
 
@@ -172,16 +386,25 @@
 
     function renderTarjeta(item) {
       const fechaMostrar = item.fecha_legible || formatearFechaCorta(item.fecha_boe);
+      const tipo = item.tipo || 'Real Decreto / Orden';
+      const impulsor = item.impulsor || 'Gobierno / Estado';
+      const vigorHtml = item.entrada_vigor
+        ? `<div class="detalle-linea"><strong>Puesta en vigor:</strong> ${item.entrada_vigor}</div>`
+        : '';
+
       return `
-        <article class="card">
+        <article class="card" data-tipo="${tipo}">
           <div class="meta">
-            <span class="badge">${item.tipo || 'Real Decreto / Orden'}</span>
-            <span>${fechaMostrar}</span>
+            <span class="badge" data-tipo="${tipo}">${tipo}</span>
+            <span class="fecha-tag">${fechaMostrar}</span>
           </div>
           <h3>${item.titulo}</h3>
-          <div class="impulsor">${item.impulsor || 'Estado'}</div>
+          <div class="detalles-grid">
+            <div class="detalle-linea"><strong>Impulsor / ámbito:</strong> ${impulsor}</div>
+            ${vigorHtml}
+          </div>
           <p class="resumen">${item.resumen || ''}</p>
-          <a class="link" href="${item.url}" target="_blank" rel="noopener">Ver norma en el BOE →</a>
+          <a class="link" href="${item.url}" target="_blank" rel="noopener">Ver texto oficial en el BOE →</a>
         </article>
       `;
     }
@@ -208,7 +431,13 @@
       const hayFiltro = Boolean(q || tipo);
 
       const cumpleFiltro = item => {
-        const coincideTexto = !q || ((item.titulo || '') + ' ' + (item.resumen || '') + ' ' + (item.impulsor || '')).toLowerCase().includes(q);
+        const texto = [
+          item.titulo || '',
+          item.resumen || '',
+          item.impulsor || '',
+          item.entrada_vigor || ''
+        ].join(' ').toLowerCase();
+        const coincideTexto = !q || texto.includes(q);
         const coincideTipo = !tipo || item.tipo === tipo;
         return coincideTexto && coincideTipo;
       };
@@ -219,7 +448,7 @@
 
       const contHoy = document.getElementById('lista-hoy');
       if (normasHoyTodos.length === 0) {
-        contHoy.innerHTML = '<div class="aviso-hoy">Hoy no hay novedades relevantes publicadas en el BOE.</div>';
+        contHoy.innerHTML = '<div class="aviso-hoy">Hoy no hay novedades relevantes de leyes, reformas o Gobierno en el BOE.</div>';
       } else if (normasHoyFiltradas.length === 0) {
         contHoy.innerHTML = '<div class="empty">No hay novedades de hoy que coincidan con el filtro aplicado.</div>';
       } else {
@@ -227,11 +456,11 @@
       }
 
       document.getElementById('contador-historial').textContent =
-        hayFiltro ? `${historialFiltrado.length} de ${datos.length} normas` : `${historialFiltrado.length} normas`;
+        hayFiltro ? `${historialFiltrado.length} de ${datos.length} fichas` : `${historialFiltrado.length} fichas`;
 
       const contHist = document.getElementById('lista-historial');
       if (historialFiltrado.length === 0) {
-        contHist.innerHTML = '<div class="empty">No hay disposiciones en los últimos 7 días que coincidan con tu búsqueda.</div>';
+        contHist.innerHTML = '<div class="empty">No hay novedades en los últimos 7 días que coincidan con tu búsqueda.</div>';
         return;
       }
       contHist.innerHTML = historialFiltrado.map(renderTarjeta).join('');
