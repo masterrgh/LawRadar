@@ -225,10 +225,23 @@
       }
     }
 
+    @keyframes fadeSlideOut {
+      from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      to {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.985);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .seccion-banner,
       .seccion-sub,
-      .animar-entrada {
+      .animar-entrada,
+      .favorito-item,
+      .favorito-item.eliminando {
         animation: none !important;
       }
       .card,
@@ -463,7 +476,7 @@
     .link {
       display: inline-flex;
       align-items: center;
-      gap: 0.3rem;
+      gap: 0.32rem;
       font-size: 0.86rem;
       color: var(--accent);
       text-decoration: none;
@@ -471,12 +484,21 @@
       padding: 0.34rem 0.68rem;
       border-radius: 8px;
       background: var(--accent-soft);
-      transition: background-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     }
 
     .link:hover {
       background: var(--accent);
       color: #ffffff;
+    }
+
+    .link:hover .flecha {
+      transform: translateX(2px);
+    }
+
+    .flecha {
+      display: inline-block;
+      transition: transform 0.15s ease;
     }
 
     /* Lista de Favoritos */
@@ -496,6 +518,13 @@
       border-radius: var(--radius-lg);
       padding: 1.15rem 3.2rem 1.15rem 1.25rem;
       box-shadow: var(--shadow-sm);
+      animation: fadeSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, border-color 0.16s ease;
+    }
+
+    .favorito-item.eliminando {
+      pointer-events: none;
+      animation: fadeSlideOut 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .favorito-item h3 {
@@ -527,6 +556,7 @@
       border-radius: var(--radius-lg);
       padding: 1.85rem 1.25rem;
       font-size: 0.93rem;
+      animation: fadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     /* Sección de Ajustes */
@@ -663,7 +693,7 @@
   <header id="encabezado">
     <div class="header-inner">
       <h1 class="seccion-banner" id="titulo-seccion">Inicio</h1>
-      <p class="seccion-sub" id="subtitulo-seccion">Actualización automática cada hora</p>
+      <p class="seccion-sub" id="subtitulo-seccion">Novedades de hoy y archivo de los últimos 7 días</p>
     </div>
   </header>
 
@@ -757,6 +787,7 @@
     let favoritos = [];
     let ultimaActualizacion = null;
     let toastTimer = null;
+    let eliminandoEnCurso = new Set();
 
     const STORAGE_TEMA = 'lawradar_tema_oscuro';
     const STORAGE_IMAGENES = 'lawradar_imagenes_activas';
@@ -766,23 +797,23 @@
     const META_SECCIONES = {
       inicio: {
         titulo: 'Inicio',
-        subtitulo: 'Novedades de hoy y archivo de los últimos 7 días · Actualización cada hora'
+        subtitulo: 'Novedades de hoy y archivo de los últimos 7 días'
       },
       hoy: {
         titulo: 'Hoy',
-        subtitulo: 'Noticias publicadas hoy en zona horaria de España'
+        subtitulo: 'Noticias publicadas hoy'
       },
       historial: {
         titulo: 'Últimos 7 días',
-        subtitulo: 'Historial de los 7 días anteriores a hoy'
+        subtitulo: 'Historial de noticias en los últimos 7 días'
       },
       favoritos: {
         titulo: 'Favoritos',
-        subtitulo: 'Noticias guardadas para consultar cuando quieras'
+        subtitulo: 'Noticias guardadas'
       },
       ajustes: {
         titulo: 'Ajustes',
-        subtitulo: 'Apariencia, imágenes y autoría'
+        subtitulo: 'Personalización del tema y visualización de imágenes'
       }
     };
 
@@ -819,9 +850,35 @@
       }, 2400);
     }
 
-    function alternarFavoritoPorClave(key) {
+    function sincronizarEstrellasEnTarjetas(key, activa) {
+      document.querySelectorAll(`.card .star-btn[data-fav-key="${CSS.escape(key)}"]`).forEach(btn => {
+        btn.classList.toggle('guardada', activa);
+        btn.textContent = activa ? '★' : '☆';
+        btn.setAttribute('aria-pressed', String(activa));
+        btn.setAttribute('aria-label', activa ? 'Quitar de favoritos' : 'Guardar en favoritos');
+        btn.setAttribute('title', activa ? 'Guardada en favoritos' : 'Guardar en favoritos');
+      });
+    }
+
+    function alternarFavoritoPorClave(key, desdeListaFavoritos = false, elementoLista = null) {
+      if (eliminandoEnCurso.has(key)) return;
+
       const idxFav = favoritos.findIndex(fav => claveNoticia(fav) === key);
       if (idxFav >= 0) {
+        if (desdeListaFavoritos && elementoLista) {
+          eliminandoEnCurso.add(key);
+          elementoLista.classList.add('eliminando');
+          sincronizarEstrellasEnTarjetas(key, false);
+
+          setTimeout(() => {
+            favoritos = favoritos.filter(fav => claveNoticia(fav) !== key);
+            guardarFavoritos();
+            eliminandoEnCurso.delete(key);
+            renderFavoritos();
+          }, 230);
+          return;
+        }
+
         favoritos.splice(idxFav, 1);
         guardarFavoritos();
         render();
@@ -1005,7 +1062,7 @@
             ${vigorHtml}
           </div>
           <p class="resumen">${escaparAtributo(resumenLimpio)}</p>
-          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia</a>
+          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia <span class="flecha" aria-hidden="true">→</span></a>
         </article>
       `;
     }
@@ -1027,7 +1084,7 @@
           <h3>${escaparAtributo(item.titulo)}</h3>
           ${renderImagenHtml(item)}
           <p class="resumen">${escaparAtributo(resumenLimpio)}</p>
-          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia</a>
+          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia <span class="flecha" aria-hidden="true">→</span></a>
         </div>
       `;
     }
@@ -1129,7 +1186,9 @@
       const btnStar = e.target.closest('.star-btn');
       if (!btnStar) return;
       const key = btnStar.getAttribute('data-fav-key');
-      if (key) alternarFavoritoPorClave(key);
+      if (!key) return;
+      const itemFavorito = btnStar.closest('.favorito-item');
+      alternarFavoritoPorClave(key, Boolean(itemFavorito), itemFavorito);
     });
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
