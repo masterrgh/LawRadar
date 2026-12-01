@@ -20,9 +20,6 @@
       --header-bg: #c0cadd;
       --header-ink: #0f172a;
       --header-sub: #1e293b;
-      --header-tag-bg: rgba(255, 255, 255, 0.58);
-      --header-tag-border: rgba(15, 23, 42, 0.14);
-      --header-tag-ink: #1e3a8a;
       --escudo-opacity: 0.3;
       --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04);
       --warn-bg: #fffbeb;
@@ -44,12 +41,9 @@
       --border-strong: #334155;
       --accent: #60a5fa;
       --accent-soft: rgba(96, 165, 250, 0.14);
-      --header-bg: #c0cadd;
-      --header-ink: #0f172a;
-      --header-sub: #1e293b;
-      --header-tag-bg: rgba(255, 255, 255, 0.65);
-      --header-tag-border: rgba(15, 23, 42, 0.16);
-      --header-tag-ink: #1e3a8a;
+      --header-bg: #273859;
+      --header-ink: #f8fafc;
+      --header-sub: #cbd5e1;
       --escudo-opacity: 0.22;
       --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
       --warn-bg: rgba(245, 158, 11, 0.14);
@@ -75,7 +69,7 @@
       color: var(--ink);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
-      transition: background-color 0.2s ease, color 0.2s ease;
+      transition: background-color 0.22s ease, color 0.22s ease;
     }
 
     /* Escudo PNG transparente cortado a la mitad por el borde derecho */
@@ -94,7 +88,7 @@
       pointer-events: none;
       user-select: none;
       z-index: 0;
-      transition: opacity 0.2s ease;
+      transition: opacity 0.22s ease;
     }
 
     @media (max-width: 640px) {
@@ -120,6 +114,7 @@
       background: var(--surface-nav);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
+      transition: background-color 0.22s ease, border-color 0.22s ease;
     }
 
     .top-nav-inner {
@@ -159,7 +154,7 @@
       padding: 0.42rem 0.78rem;
       border-radius: 999px;
       cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
     }
 
     .nav-btn:hover {
@@ -167,20 +162,25 @@
       color: var(--ink);
     }
 
+    .nav-btn:active {
+      transform: scale(0.97);
+    }
+
     .nav-btn.active {
       background: var(--accent-soft);
       color: var(--accent);
-      border-color: rgba(30, 64, 175, 0.2);
+      border-color: rgba(30, 64, 175, 0.22);
       font-weight: 700;
     }
 
     header {
       background-color: var(--header-bg);
       color: var(--header-ink);
-      padding: 2.35rem 1.25rem 3.25rem;
+      padding: 1.5rem 1.25rem 2.45rem;
       text-align: center;
       -webkit-mask-image: linear-gradient(to bottom, #000 72%, rgba(0, 0, 0, 0) 100%);
       mask-image: linear-gradient(to bottom, #000 72%, rgba(0, 0, 0, 0) 100%);
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
 
     .header-inner {
@@ -188,39 +188,55 @@
       margin: 0 auto;
     }
 
-    .header-tag {
-      display: inline-block;
-      font-size: 0.74rem;
-      font-weight: 700;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--header-tag-ink);
-      background: var(--header-tag-bg);
-      border: 1px solid var(--header-tag-border);
-      padding: 0.22rem 0.7rem;
-      border-radius: 999px;
-      margin-bottom: 0.7rem;
-    }
-
-    header h1 {
-      margin: 0 0 0.45rem;
-      font-size: clamp(1.5rem, 3.1vw, 1.98rem);
+    .seccion-banner {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.7vw, 1.7rem);
       font-weight: 800;
       letter-spacing: -0.02em;
       color: var(--header-ink);
+      animation: fadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    header p {
-      margin: 0 auto;
-      max-width: 630px;
+    .seccion-sub {
+      margin: 0.25rem auto 0;
+      max-width: 600px;
+      font-size: 0.9rem;
       color: var(--header-sub);
-      font-size: 0.96rem;
+      animation: fadeSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(7px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .seccion-banner,
+      .seccion-sub,
+      .animar-entrada {
+        animation: none !important;
+      }
+      .card,
+      .nav-btn,
+      body {
+        transition: none !important;
+      }
     }
 
     .container {
       max-width: 820px;
-      margin: -0.85rem auto 2.5rem;
+      margin: -0.65rem auto 2.5rem;
       padding: 0 1rem;
+    }
+
+    .animar-entrada {
+      animation: fadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .controls {
@@ -315,11 +331,11 @@
       padding: 1.25rem 1.35rem;
       margin-bottom: 1rem;
       box-shadow: var(--shadow-sm);
-      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.2s ease;
+      transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.22s ease;
     }
 
     .card:hover {
-      transform: translateY(-1px);
+      transform: translateY(-2px);
       border-color: var(--border-strong);
     }
 
@@ -532,11 +548,10 @@
     </div>
   </nav>
 
-  <header>
+  <header id="encabezado">
     <div class="header-inner">
-      <span class="header-tag">Actualidad Política y Legislativa · Fuentes Plurales</span>
-      <h1>Radar de Actualidad y Legislación</h1>
-      <p>Gobierno, leyes y reformas, elecciones, dimisiones y sucesos con impacto político de fuentes diversas</p>
+      <h1 class="seccion-banner" id="titulo-seccion">Inicio</h1>
+      <p class="seccion-sub" id="subtitulo-seccion">Actualización automática cada hora</p>
     </div>
   </header>
 
@@ -600,6 +615,14 @@
 
         <div class="ajuste-fila">
           <div>
+            <div class="ajuste-titulo">Frecuencia de actualización</div>
+            <div class="ajuste-desc">Las noticias se comprueban automáticamente cada hora.</div>
+          </div>
+          <span class="version-badge">Cada 1 hora</span>
+        </div>
+
+        <div class="ajuste-fila">
+          <div>
             <div class="ajuste-titulo">Versión de la web</div>
             <div class="ajuste-desc">Edición actual de la interfaz y recopilador.</div>
           </div>
@@ -620,8 +643,29 @@
 
   <script>
     let datos = [];
+    let ultimaActualizacion = null;
     const STORAGE_TEMA = 'lawradar_tema_oscuro';
     const STORAGE_IMAGENES = 'lawradar_imagenes_activas';
+    const INTERVALO_HORA_MS = 60 * 60 * 1000;
+
+    const META_SECCIONES = {
+      inicio: {
+        titulo: 'Inicio',
+        subtitulo: 'Novedades de hoy y archivo de los últimos 7 días · Actualización cada hora'
+      },
+      hoy: {
+        titulo: 'Hoy',
+        subtitulo: 'Noticias publicadas hoy en zona horaria de España'
+      },
+      historial: {
+        titulo: 'Últimos 7 días',
+        subtitulo: 'Historial de los 7 días anteriores a hoy'
+      },
+      ajustes: {
+        titulo: 'Ajustes',
+        subtitulo: 'Apariencia, imágenes, versión y autoría'
+      }
+    };
 
     function aplicarPreferenciasGuardadas() {
       const oscuro = localStorage.getItem(STORAGE_TEMA) === '1';
@@ -639,36 +683,52 @@
       btnImgs.setAttribute('aria-pressed', String(imgsActivas));
     }
 
+    function reactivarAnimacion(el) {
+      if (!el) return;
+      el.classList.remove('animar-entrada');
+      void el.offsetWidth;
+      el.classList.add('animar-entrada');
+    }
+
     function cambiarSeccion(seccion) {
       const barraFiltros = document.getElementById('barra-filtros');
       const secHoy = document.getElementById('seccion-hoy');
       const secHist = document.getElementById('seccion-historial');
       const secAjustes = document.getElementById('seccion-ajustes');
+      const tituloEl = document.getElementById('titulo-seccion');
+      const subEl = document.getElementById('subtitulo-seccion');
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.seccion === seccion);
       });
 
+      const meta = META_SECCIONES[seccion] || META_SECCIONES.inicio;
+      tituloEl.textContent = meta.titulo;
+      subEl.textContent = meta.subtitulo;
+
+      tituloEl.classList.remove('seccion-banner');
+      subEl.classList.remove('seccion-sub');
+      void tituloEl.offsetWidth;
+      tituloEl.classList.add('seccion-banner');
+      subEl.classList.add('seccion-sub');
+
+      barraFiltros.classList.toggle('oculto', seccion === 'ajustes');
+      secHoy.classList.toggle('oculto', seccion === 'historial' || seccion === 'ajustes');
+      secHist.classList.toggle('oculto', seccion === 'hoy' || seccion === 'ajustes');
+      secAjustes.classList.toggle('oculto', seccion !== 'ajustes');
+
       if (seccion === 'inicio') {
-        barraFiltros.classList.remove('oculto');
-        secHoy.classList.remove('oculto');
-        secHist.classList.remove('oculto');
-        secAjustes.classList.add('oculto');
+        reactivarAnimacion(barraFiltros);
+        reactivarAnimacion(secHoy);
+        reactivarAnimacion(secHist);
       } else if (seccion === 'hoy') {
-        barraFiltros.classList.remove('oculto');
-        secHoy.classList.remove('oculto');
-        secHist.classList.add('oculto');
-        secAjustes.classList.add('oculto');
+        reactivarAnimacion(barraFiltros);
+        reactivarAnimacion(secHoy);
       } else if (seccion === 'historial') {
-        barraFiltros.classList.remove('oculto');
-        secHoy.classList.add('oculto');
-        secHist.classList.remove('oculto');
-        secAjustes.classList.add('oculto');
+        reactivarAnimacion(barraFiltros);
+        reactivarAnimacion(secHist);
       } else if (seccion === 'ajustes') {
-        barraFiltros.classList.add('oculto');
-        secHoy.classList.add('oculto');
-        secHist.classList.add('oculto');
-        secAjustes.classList.remove('oculto');
+        reactivarAnimacion(secAjustes);
       }
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -746,6 +806,7 @@
           const json = await res.json();
           if (Array.isArray(json)) {
             datos = json;
+            ultimaActualizacion = Date.now();
             render();
             return;
           }
@@ -832,6 +893,14 @@
 
     document.getElementById('buscador').addEventListener('input', render);
     document.getElementById('filtroTipo').addEventListener('change', render);
+
+    // Revisar nuevas noticias cada hora y al volver a la pestaña si ha pasado al menos 1 hora
+    setInterval(cargar, INTERVALO_HORA_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && ultimaActualizacion && Date.now() - ultimaActualizacion >= INTERVALO_HORA_MS) {
+        cargar();
+      }
+    });
 
     aplicarPreferenciasGuardadas();
     cargar();
