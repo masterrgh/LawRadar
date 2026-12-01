@@ -775,7 +775,15 @@
       line-height: 1.55;
       color: var(--ink);
     }
-
+    
+    .confirm-aviso {
+      margin: 0 0 1.25rem;
+      font-size: 0.88rem;
+      font-weight: 500;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    
     .confirm-acciones {
       display: flex;
       justify-content: flex-end;
@@ -957,13 +965,16 @@
   </main>
 
   <footer>
-    Recopilación automatizada de fuentes oficiales y medios de prensa de distintas líneas editoriales. Se resumen los hechos reportados en cada fuente con enlace directo al original.
+    Recopilación automatizada de fuentes oficiales y medios de prensa de distintas líneas editoriales. Se resumen los hechos reportados en cada fuente con enlace directo al original. Las noticias se actualizan cada 1 hora.
   </footer>
 
   <div id="confirmBackdrop" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTexto">
     <div class="confirm-modal">
       <p id="confirmTexto" class="confirm-texto">
-        ¿Seguro que quieres eliminar esta noticia de favoritos? Podría perder acceso a ella si esta ya no se encuentra disponible en el historial
+        ¿Seguro que quieres eliminar esta noticia de favoritos?
+      </p>
+      <p class="confirm-aviso">
+        Podrías perder acceso a ella si ya no se encuentra disponible en el historial.
       </p>
       <div class="confirm-acciones">
         <button type="button" id="btnCancelarEliminar" class="btn-modal btn-cancelar">Cancelar</button>
@@ -1020,7 +1031,7 @@
         setTimeout(() => {
           splash.remove();
         }, 380);
-      }, 2000);
+      }, 1000);
     }
 
     function cargarFavoritos() {
