@@ -158,6 +158,17 @@ def limpiar_html(texto):
     return " ".join(sin_tags.split()).strip()
 
 
+def limpiar_resumen_final(texto):
+    limpio = " ".join(str(texto or "").split()).strip()
+    limpio = re.sub(
+        r"(?:\.\.\.|…)?\s*leer(?:\s+m[aá]s|\s+noticia(?:\s+completa)?|\s+aqu[ií])?[.…]*\s*$",
+        "",
+        limpio,
+        flags=re.IGNORECASE,
+    ).strip()
+    return limpio
+
+
 def es_url_imagen_valida(url):
     if not url:
         return False
@@ -293,15 +304,18 @@ def detectar_modelo_gemini():
     return "gemini-2.0-flash"
 
 
-def parsear_fecha_rss(fecha_str, hoy_madrid):
+def parsear_fecha_hora_rss(fecha_str, ahora_madrid):
+    """Devuelve (date, 'HH:MM') en zona horaria Europe/Madrid."""
     if not fecha_str:
-        return hoy_madrid
+        return ahora_madrid.date(), ahora_madrid.strftime("%H:%M")
+
     texto = fecha_str.strip()
     try:
         dt = parsedate_to_datetime(texto)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=ZONA_MADRID)
-        return dt.astimezone(ZONA_MADRID).date()
+        dt_mad = dt.astimezone(ZONA_MADRID)
+        return dt_mad.date(), dt_mad.strftime("%H:%M")
     except Exception:
         pass
 
@@ -310,18 +324,30 @@ def parsear_fecha_rss(fecha_str, hoy_madrid):
         dt = datetime.fromisoformat(iso_limpio)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=ZONA_MADRID)
-        return dt.astimezone(ZONA_MADRID).date()
+        dt_mad = dt.astimezone(ZONA_MADRID)
+        return dt_mad.date(), dt_mad.strftime("%H:%M")
     except Exception:
         pass
 
-    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", texto)
-    if m:
+    m_fecha = re.search(r"(\d{4})-(\d{2})-(\d{2})", texto)
+    m_hora = re.search(r"(\d{2}):(\d{2})", texto)
+
+    fecha_obj = ahora_madrid.date()
+    hora_str = ahora_madrid.strftime("%H:%M")
+
+    if m_fecha:
         try:
-            return datetime.strptime(m.group(0), "%Y-%m-%d").date()
+            fecha_obj = datetime.strptime(m_fecha.group(0), "%Y-%m-%d").date()
         except Exception:
             pass
 
-    return hoy_madrid
+    if m_hora:
+        hh = int(m_hora.group(1))
+        mm = int(m_hora.group(2))
+        if 0 <= hh <= 23 and 0 <= mm <= 59:
+            hora_str = f"{hh:02d}:{mm:02d}"
+
+    return fecha_obj, hora_str
 
 
 def descargar_rss(url):
@@ -340,7 +366,7 @@ def descargar_rss(url):
         return None
 
 
-def extraer_entradas_rss(xml_texto, fuente_info, hoy_madrid):
+def extraer_entradas_rss(xml_texto, fuente_info, ahora_madrid):
     entradas = []
     if not xml_texto:
         return entradas
@@ -397,7 +423,9 @@ def extraer_entradas_rss(xml_texto, fuente_info, hoy_madrid):
             continue
 
         imagen = extraer_imagen_de_elemento(elem, desc_raw)
-        fecha_obj = parsear_fecha_rss(fecha_raw, hoy_madrid)
+        fecha_obj, hora_str = parsear_fecha_hora_rss(fecha_raw, ahora_madrid)
+        fecha_legible = fecha_obj.strftime("%d/%m/%Y")
+
         entradas.append(
             {
                 "id": generar_id(link, titulo),
@@ -408,7 +436,9 @@ def extraer_entradas_rss(xml_texto, fuente_info, hoy_madrid):
                 "fuente": fuente_info["nombre"],
                 "enfoque": fuente_info["enfoque"],
                 "fecha_pub": fecha_obj.isoformat(),
-                "fecha_legible": fecha_obj.strftime("%d/%m/%Y"),
+                "hora_pub": hora_str,
+                "fecha_legible": fecha_legible,
+                "fecha_hora_legible": f"{fecha_legible} · {hora_str}",
             }
         )
 
@@ -433,15 +463,18 @@ def clasificar_fallback(entrada):
     else:
         tipo = "Gobierno y País"
 
-    resumen = entrada["descripcion"].strip()
+    resumen = limpiar_resumen_final(entrada["descripcion"])
     if len(resumen) < 30:
         return {"relevante": False}
+
+    if len(resumen) > 320:
+        resumen = limpiar_resumen_final(resumen[:320]) + "..."
 
     return {
         "relevante": True,
         "tipo": tipo,
         "entrada_vigor": "",
-        "resumen": resumen[:320] + ("..." if len(resumen) > 320 else ""),
+        "resumen": resumen,
     }
 
 
@@ -470,7 +503,8 @@ def analizar_noticia_con_ia(entrada, modelo_gemini):
         '3. "entrada_vigor": si se trata de una ley, decreto o reforma y se menciona cuándo entra en vigor o se aplica, '
         'indícalo brevemente; si no aplica, devuelve cadena vacía "".\n'
         '4. "resumen": resumen neutral, objetivo y factual en 2 o 3 frases claras (sin sesgo ideológico, '
-        "sin sensacionalismo y sin copiar literalmente el titular; si se citan cifras o acusaciones, atribúyelas a la fuente)."
+        "sin sensacionalismo, sin copiar literalmente el titular ni terminar con palabras como 'Leer' o 'Leer más'; "
+        "si se citan cifras o acusaciones, atribúyelas a la fuente)."
     )
 
     url = (
@@ -505,7 +539,7 @@ def analizar_noticia_con_ia(entrada, modelo_gemini):
             if tipo not in categorias_validas:
                 tipo = "Gobierno y País"
 
-            resumen = " ".join(str(data.get("resumen") or "").split()).strip()
+            resumen = limpiar_resumen_final(data.get("resumen") or "")
             if not resumen or resumen.lower() == entrada["titulo"].lower():
                 return {"relevante": False}
 
@@ -531,7 +565,8 @@ def analizar_noticia_con_ia(entrada, modelo_gemini):
 def main():
     ahora = datetime.now(ZONA_MADRID)
     hoy_madrid = ahora.date()
-    fecha_minima_iso = (hoy_madrid - timedelta(days=DIAS_VENTANA - 1)).isoformat()
+    # Conserva hoy + los 7 días anteriores para que al pasar el día las noticias pasen a "Últimos 7 días"
+    fecha_minima_iso = (hoy_madrid - timedelta(days=DIAS_VENTANA)).isoformat()
 
     modelo_gemini = detectar_modelo_gemini()
 
@@ -545,13 +580,20 @@ def main():
         and item.get("resumen")
     ]
 
+    for item in historial_vigente:
+        item["resumen"] = limpiar_resumen_final(item.get("resumen", ""))
+        if not item.get("hora_pub"):
+            item["hora_pub"] = "00:00"
+        if not item.get("fecha_hora_legible") and item.get("fecha_legible"):
+            item["fecha_hora_legible"] = f"{item['fecha_legible']} · {item['hora_pub']}"
+
     ids_vistos = {item["id"] for item in historial_vigente}
     titulos_vistos = {item["titulo"].strip().lower() for item in historial_vigente}
 
     candidatas = []
     for fuente in FUENTES_RSS:
         xml_crudo = descargar_rss(fuente["url"])
-        entradas = extraer_entradas_rss(xml_crudo, fuente, hoy_madrid)
+        entradas = extraer_entradas_rss(xml_crudo, fuente, ahora)
         recientes = [
             e for e in entradas
             if e["fecha_pub"] >= fecha_minima_iso
@@ -562,7 +604,10 @@ def main():
         print(f"{fuente['nombre']}: {len(recientes)} candidatas nuevas de {len(entradas)} entradas.")
         candidatas.extend(recientes[:4])
 
-    candidatas.sort(key=lambda x: x["fecha_pub"], reverse=True)
+    candidatas.sort(
+        key=lambda x: (x.get("fecha_pub", ""), x.get("hora_pub", "")),
+        reverse=True,
+    )
 
     nuevas_anadidas = 0
     evaluadas = 0
@@ -590,7 +635,9 @@ def main():
             "id": cand["id"],
             "titulo": cand["titulo"],
             "fecha_pub": cand["fecha_pub"],
+            "hora_pub": cand["hora_pub"],
             "fecha_legible": cand["fecha_legible"],
+            "fecha_hora_legible": cand["fecha_hora_legible"],
             "tipo": resultado["tipo"],
             "fuente": cand["fuente"],
             "enfoque": cand["enfoque"],
@@ -603,7 +650,7 @@ def main():
         nuevas_anadidas += 1
 
     historial_vigente.sort(
-        key=lambda x: (x.get("fecha_pub", ""), x.get("fuente", "")),
+        key=lambda x: (x.get("fecha_pub", ""), x.get("hora_pub", ""), x.get("fuente", "")),
         reverse=True,
     )
 
