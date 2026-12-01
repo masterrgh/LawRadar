@@ -72,6 +72,14 @@
       transition: background-color 0.22s ease, color 0.22s ease;
     }
 
+    .law-sub {
+      text-decoration: underline;
+      text-decoration-color: var(--accent);
+      text-decoration-thickness: 2.5px;
+      text-underline-offset: 3px;
+      transition: text-decoration-color 0.22s ease;
+    }
+
     /* Escudo PNG transparente cortado a la mitad por el borde derecho */
     .bg-escudo {
       position: fixed;
@@ -101,7 +109,8 @@
     .top-nav,
     header,
     main,
-    footer {
+    footer,
+    .toast-dialog {
       position: relative;
       z-index: 1;
     }
@@ -130,7 +139,7 @@
 
     .brand-mini {
       font-weight: 800;
-      font-size: 0.95rem;
+      font-size: 0.98rem;
       color: var(--ink);
       letter-spacing: -0.015em;
       white-space: nowrap;
@@ -348,6 +357,7 @@
       font-size: 0.82rem;
       color: var(--muted);
       margin-bottom: 0.55rem;
+      padding-right: 2.35rem;
     }
 
     .badge {
@@ -363,6 +373,44 @@
     .fecha-tag {
       font-weight: 600;
       color: var(--muted);
+    }
+
+    .star-btn {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      font-size: 1.05rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .star-btn:hover {
+      transform: scale(1.08);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .star-btn.guardada {
+      color: #d97706;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    body.dark .star-btn.guardada {
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.45);
     }
 
     .card h3 {
@@ -431,6 +479,46 @@
       color: #ffffff;
     }
 
+    /* Lista de Favoritos */
+    .favoritos-lista {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .favorito-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem 3.2rem 1.15rem 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .favorito-item h3 {
+      margin: 0;
+      font-size: 1.04rem;
+      font-weight: 700;
+      line-height: 1.38;
+      color: var(--ink);
+    }
+
+    .favorito-item .noticia-img {
+      margin-bottom: 0.15rem;
+      max-height: 240px;
+    }
+
+    .favorito-item .resumen {
+      margin: 0;
+    }
+
+    .favorito-item .link {
+      align-self: flex-start;
+    }
+
     .empty {
       text-align: center;
       color: var(--muted);
@@ -496,27 +584,24 @@
       border-color: var(--accent);
     }
 
-    .version-badge {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 0.3rem 0.75rem;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
     .copyright-box {
       margin-top: 1rem;
-      padding-top: 1rem;
+      padding-top: 1.1rem;
       border-top: 1px solid var(--border-strong);
       font-size: 0.86rem;
       color: var(--ink-secondary);
       line-height: 1.55;
+      text-align: center;
     }
 
     .copyright-box p {
       margin: 0.25rem 0;
+    }
+
+    .version-pequena {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.45rem !important;
     }
 
     footer {
@@ -526,6 +611,32 @@
       font-size: 0.83rem;
       color: var(--muted);
       text-align: center;
+    }
+
+    /* Diálogo inferior de favoritos */
+    .toast-dialog {
+      position: fixed;
+      left: 50%;
+      bottom: 1.35rem;
+      z-index: 50;
+      transform: translate(-50%, 16px);
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-md);
+      padding: 0.72rem 1.15rem;
+      font-size: 0.9rem;
+      font-weight: 650;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast-dialog.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
     }
 
     .oculto {
@@ -538,11 +649,12 @@
 
   <nav class="top-nav" aria-label="Navegación principal">
     <div class="top-nav-inner">
-      <span class="brand-mini">LawRadar</span>
+      <span class="brand-mini"><span class="law-sub">Law</span>Radar</span>
       <div class="nav-links">
         <button type="button" class="nav-btn active" data-seccion="inicio">Inicio</button>
         <button type="button" class="nav-btn" data-seccion="hoy">Hoy</button>
         <button type="button" class="nav-btn" data-seccion="historial">Últimos 7 días</button>
+        <button type="button" class="nav-btn" data-seccion="favoritos">Favoritos</button>
         <button type="button" class="nav-btn" data-seccion="ajustes">Ajustes</button>
       </div>
     </div>
@@ -591,10 +703,20 @@
       </div>
     </section>
 
+    <section class="bloque oculto" id="seccion-favoritos">
+      <div class="bloque-header">
+        <h2>Favoritos</h2>
+        <span class="bloque-sub" id="contador-favoritos"></span>
+      </div>
+      <div id="lista-favoritos" class="favoritos-lista">
+        <div class="empty">Aún no has guardado ninguna noticia en favoritos.</div>
+      </div>
+    </section>
+
     <section class="bloque oculto" id="seccion-ajustes">
       <div class="bloque-header">
         <h2>Ajustes</h2>
-        <span class="bloque-sub">Preferencias y versión</span>
+        <span class="bloque-sub">Preferencias</span>
       </div>
       <div class="ajustes-panel">
         <div class="ajuste-fila">
@@ -613,25 +735,10 @@
           <button type="button" class="toggle-btn activo" id="btnImagenes" aria-pressed="true">Encendido</button>
         </div>
 
-        <div class="ajuste-fila">
-          <div>
-            <div class="ajuste-titulo">Frecuencia de actualización</div>
-            <div class="ajuste-desc">Las noticias se comprueban automáticamente cada hora.</div>
-          </div>
-          <span class="version-badge">Cada 1 hora</span>
-        </div>
-
-        <div class="ajuste-fila">
-          <div>
-            <div class="ajuste-titulo">Versión de la web</div>
-            <div class="ajuste-desc">Edición actual de la interfaz y recopilador.</div>
-          </div>
-          <span class="version-badge">Versión 1.0</span>
-        </div>
-
         <div class="copyright-box">
           <p>© 2026 LawRadar - Radar de Actualidad y Legislación. Todos los derechos reservados.</p>
           <p>Hecho por Pablo.</p>
+          <p class="version-pequena">Versión 1.0</p>
         </div>
       </div>
     </section>
@@ -641,11 +748,19 @@
     Recopilación automatizada de fuentes oficiales y medios de prensa de distintas líneas editoriales. Se resumen los hechos reportados en cada fuente con enlace directo al original.
   </footer>
 
+  <div id="toastFavorito" class="toast-dialog" role="status" aria-live="polite">
+    Noticia guardada en favoritos
+  </div>
+
   <script>
     let datos = [];
+    let favoritos = [];
     let ultimaActualizacion = null;
+    let toastTimer = null;
+
     const STORAGE_TEMA = 'lawradar_tema_oscuro';
     const STORAGE_IMAGENES = 'lawradar_imagenes_activas';
+    const STORAGE_FAVORITOS = 'lawradar_favoritos_v1';
     const INTERVALO_HORA_MS = 60 * 60 * 1000;
 
     const META_SECCIONES = {
@@ -661,11 +776,83 @@
         titulo: 'Últimos 7 días',
         subtitulo: 'Historial de los 7 días anteriores a hoy'
       },
+      favoritos: {
+        titulo: 'Favoritos',
+        subtitulo: 'Noticias guardadas para consultar cuando quieras'
+      },
       ajustes: {
         titulo: 'Ajustes',
-        subtitulo: 'Apariencia, imágenes, versión y autoría'
+        subtitulo: 'Apariencia, imágenes y autoría'
       }
     };
+
+    function cargarFavoritos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_FAVORITOS);
+        const parsed = JSON.parse(raw || '[]');
+        favoritos = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        favoritos = [];
+      }
+    }
+
+    function guardarFavoritos() {
+      localStorage.setItem(STORAGE_FAVORITOS, JSON.stringify(favoritos));
+    }
+
+    function claveNoticia(item) {
+      return String(item.id || item.url || item.titulo || '').trim().toLowerCase();
+    }
+
+    function esFavorita(item) {
+      const key = claveNoticia(item);
+      return favoritos.some(fav => claveNoticia(fav) === key);
+    }
+
+    function mostrarDialogoFavorito(texto) {
+      const toast = document.getElementById('toastFavorito');
+      toast.textContent = texto;
+      toast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('visible');
+      }, 2400);
+    }
+
+    function alternarFavoritoPorClave(key) {
+      const idxFav = favoritos.findIndex(fav => claveNoticia(fav) === key);
+      if (idxFav >= 0) {
+        favoritos.splice(idxFav, 1);
+        guardarFavoritos();
+        render();
+        return;
+      }
+
+      const encontrada = datos.find(item => claveNoticia(item) === key);
+      if (!encontrada) return;
+
+      favoritos.unshift({
+        id: encontrada.id || '',
+        titulo: encontrada.titulo || '',
+        resumen: limpiarResumen(encontrada.resumen || ''),
+        imagen: encontrada.imagen || '',
+        url: encontrada.url || '',
+        fecha_pub: encontrada.fecha_pub || encontrada.fecha_boe || '',
+        fecha_legible: encontrada.fecha_legible || '',
+        hora_pub: encontrada.hora_pub || '',
+        tipo: encontrada.tipo || 'Gobierno y País',
+        fuente: encontrada.fuente || encontrada.impulsor || ''
+      });
+      guardarFavoritos();
+      render();
+      mostrarDialogoFavorito('Noticia guardada en favoritos');
+    }
+
+    function limpiarResumen(texto) {
+      let limpio = String(texto || '').replace(/\s+/g, ' ').trim();
+      limpio = limpio.replace(/(?:\.\.\.|…)?\s*leer(?:\s+m[aá]s|\s+noticia(?:\s+completa)?|\s+aqu[ií])?[.…]*\s*$/i, '').trim();
+      return limpio;
+    }
 
     function aplicarPreferenciasGuardadas() {
       const oscuro = localStorage.getItem(STORAGE_TEMA) === '1';
@@ -694,6 +881,7 @@
       const barraFiltros = document.getElementById('barra-filtros');
       const secHoy = document.getElementById('seccion-hoy');
       const secHist = document.getElementById('seccion-historial');
+      const secFavs = document.getElementById('seccion-favoritos');
       const secAjustes = document.getElementById('seccion-ajustes');
       const tituloEl = document.getElementById('titulo-seccion');
       const subEl = document.getElementById('subtitulo-seccion');
@@ -712,9 +900,11 @@
       tituloEl.classList.add('seccion-banner');
       subEl.classList.add('seccion-sub');
 
-      barraFiltros.classList.toggle('oculto', seccion === 'ajustes');
-      secHoy.classList.toggle('oculto', seccion === 'historial' || seccion === 'ajustes');
-      secHist.classList.toggle('oculto', seccion === 'hoy' || seccion === 'ajustes');
+      const ocultarFiltros = seccion === 'ajustes' || seccion === 'favoritos';
+      barraFiltros.classList.toggle('oculto', ocultarFiltros);
+      secHoy.classList.toggle('oculto', seccion !== 'inicio' && seccion !== 'hoy');
+      secHist.classList.toggle('oculto', seccion !== 'inicio' && seccion !== 'historial');
+      secFavs.classList.toggle('oculto', seccion !== 'favoritos');
       secAjustes.classList.toggle('oculto', seccion !== 'ajustes');
 
       if (seccion === 'inicio') {
@@ -727,6 +917,8 @@
       } else if (seccion === 'historial') {
         reactivarAnimacion(barraFiltros);
         reactivarAnimacion(secHist);
+      } else if (seccion === 'favoritos') {
+        reactivarAnimacion(secFavs);
       } else if (seccion === 'ajustes') {
         reactivarAnimacion(secAjustes);
       }
@@ -757,6 +949,13 @@
       return `${d}/${m}/${y}`;
     }
 
+    function formatearFechaHora(item) {
+      const fechaBase = item.fecha_legible || formatearFechaCorta(item.fecha_pub || item.fecha_boe);
+      const hora = (item.hora_pub || '').trim();
+      if (fechaBase && hora) return `${fechaBase} · ${hora}`;
+      return fechaBase || hora || '';
+    }
+
     function escaparAtributo(valor) {
       return String(valor || '')
         .replace(/&/g, '&amp;')
@@ -765,35 +964,71 @@
         .replace(/>/g, '&gt;');
     }
 
+    function renderImagenHtml(item) {
+      const imagenUrl = (item.imagen || '').trim();
+      if (!imagenUrl || (!imagenUrl.startsWith('https://') && !imagenUrl.startsWith('http://'))) {
+        return '';
+      }
+      return `<img class="noticia-img" src="${escaparAtributo(imagenUrl)}" alt="${escaparAtributo(item.titulo)}" loading="lazy" onerror="this.style.display='none'" />`;
+    }
+
     function renderTarjeta(item) {
-      const fechaMostrar = item.fecha_legible || formatearFechaCorta(item.fecha_pub || item.fecha_boe);
+      const fechaHoraMostrar = formatearFechaHora(item);
       const categoria = item.tipo || 'Gobierno y País';
       const fuente = item.fuente || item.impulsor || 'Fuente informativa';
       const enfoque = item.enfoque ? ` · ${item.enfoque}` : '';
       const vigorHtml = item.entrada_vigor
         ? `<div class="detalle-linea"><strong>Puesta en vigor / aplicación:</strong> ${escaparAtributo(item.entrada_vigor)}</div>`
         : '';
-
-      const imagenUrl = (item.imagen || '').trim();
-      const imagenHtml = imagenUrl && (imagenUrl.startsWith('https://') || imagenUrl.startsWith('http://'))
-        ? `<img class="noticia-img" src="${escaparAtributo(imagenUrl)}" alt="${escaparAtributo(item.titulo)}" loading="lazy" onerror="this.style.display='none'" />`
-        : '';
+      const resumenLimpio = limpiarResumen(item.resumen || '');
+      const favActiva = esFavorita(item);
+      const keyAttr = escaparAtributo(claveNoticia(item));
 
       return `
         <article class="card">
+          <button
+            type="button"
+            class="star-btn ${favActiva ? 'guardada' : ''}"
+            data-fav-key="${keyAttr}"
+            aria-label="${favActiva ? 'Quitar de favoritos' : 'Guardar en favoritos'}"
+            aria-pressed="${String(favActiva)}"
+            title="${favActiva ? 'Guardada en favoritos' : 'Guardar en favoritos'}"
+          >${favActiva ? '★' : '☆'}</button>
           <div class="meta">
             <span class="badge">${escaparAtributo(categoria)}</span>
-            <span class="fecha-tag">${escaparAtributo(fechaMostrar)}</span>
+            <span class="fecha-tag">${escaparAtributo(fechaHoraMostrar)}</span>
           </div>
           <h3>${escaparAtributo(item.titulo)}</h3>
-          ${imagenHtml}
+          ${renderImagenHtml(item)}
           <div class="detalles-grid">
             <div class="detalle-linea"><strong>Fuente:</strong> ${escaparAtributo(fuente)}${escaparAtributo(enfoque)}</div>
             ${vigorHtml}
           </div>
-          <p class="resumen">${escaparAtributo(item.resumen || '')}</p>
-          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia / texto original →</a>
+          <p class="resumen">${escaparAtributo(resumenLimpio)}</p>
+          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia</a>
         </article>
+      `;
+    }
+
+    function renderFavoritoLista(item) {
+      const resumenLimpio = limpiarResumen(item.resumen || '');
+      const keyAttr = escaparAtributo(claveNoticia(item));
+
+      return `
+        <div class="favorito-item">
+          <button
+            type="button"
+            class="star-btn guardada"
+            data-fav-key="${keyAttr}"
+            aria-label="Eliminar de favoritos"
+            aria-pressed="true"
+            title="Eliminar de favoritos"
+          >★</button>
+          <h3>${escaparAtributo(item.titulo)}</h3>
+          ${renderImagenHtml(item)}
+          <p class="resumen">${escaparAtributo(resumenLimpio)}</p>
+          <a class="link" href="${escaparAtributo(item.url)}" target="_blank" rel="noopener">Leer noticia</a>
+        </div>
       `;
     }
 
@@ -815,6 +1050,19 @@
       document.getElementById('lista-hoy').innerHTML =
         '<div class="empty">Aún no hay datos cargados. Ejecuta el flujo en la pestaña <b>Actions</b>.</div>';
       document.getElementById('lista-historial').innerHTML = '';
+      renderFavoritos();
+    }
+
+    function renderFavoritos() {
+      const contFavs = document.getElementById('lista-favoritos');
+      const contadorFavs = document.getElementById('contador-favoritos');
+      contadorFavs.textContent = `${favoritos.length} ${favoritos.length === 1 ? 'noticia' : 'noticias'}`;
+
+      if (favoritos.length === 0) {
+        contFavs.innerHTML = '<div class="empty">No tienes noticias guardadas en favoritos.</div>';
+        return;
+      }
+      contFavs.innerHTML = favoritos.map(renderFavoritoLista).join('');
     }
 
     function render() {
@@ -870,10 +1118,19 @@
       const contHist = document.getElementById('lista-historial');
       if (historialFiltrado.length === 0) {
         contHist.innerHTML = '<div class="empty">No hay noticias en los últimos 7 días que coincidan con tu búsqueda.</div>';
-        return;
+      } else {
+        contHist.innerHTML = historialFiltrado.map(renderTarjeta).join('');
       }
-      contHist.innerHTML = historialFiltrado.map(renderTarjeta).join('');
+
+      renderFavoritos();
     }
+
+    document.addEventListener('click', e => {
+      const btnStar = e.target.closest('.star-btn');
+      if (!btnStar) return;
+      const key = btnStar.getAttribute('data-fav-key');
+      if (key) alternarFavoritoPorClave(key);
+    });
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => cambiarSeccion(btn.dataset.seccion));
@@ -894,7 +1151,6 @@
     document.getElementById('buscador').addEventListener('input', render);
     document.getElementById('filtroTipo').addEventListener('change', render);
 
-    // Revisar nuevas noticias cada hora y al volver a la pestaña si ha pasado al menos 1 hora
     setInterval(cargar, INTERVALO_HORA_MS);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && ultimaActualizacion && Date.now() - ultimaActualizacion >= INTERVALO_HORA_MS) {
@@ -902,6 +1158,7 @@
       }
     });
 
+    cargarFavoritos();
     aplicarPreferenciasGuardadas();
     cargar();
   </script>
