@@ -17,6 +17,9 @@
       --border-strong: #cbd5e1;
       --accent: #1e40af;
       --accent-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-soft: rgba(220, 38, 38, 0.12);
       --header-bg: #c0cadd;
       --header-ink: #0f172a;
       --header-sub: #1e293b;
@@ -41,6 +44,9 @@
       --border-strong: #334155;
       --accent: #60a5fa;
       --accent-soft: rgba(96, 165, 250, 0.14);
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --danger-soft: rgba(239, 68, 68, 0.16);
       --header-bg: #273859;
       --header-ink: #f8fafc;
       --header-sub: #cbd5e1;
@@ -78,6 +84,49 @@
       text-decoration-thickness: 2.5px;
       text-underline-offset: 3px;
       transition: text-decoration-color 0.22s ease;
+    }
+
+    /* Pantalla de bienvenida con el logo */
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--bg);
+      color: var(--ink);
+      opacity: 1;
+      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, color 0.22s ease;
+    }
+
+    .splash-screen.oculta {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-logo {
+      font-weight: 800;
+      font-size: clamp(2.1rem, 6vw, 3rem);
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      animation: splashLogoIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .splash-logo .law-sub {
+      text-decoration-thickness: 3.5px;
+      text-underline-offset: 5px;
+    }
+
+    @keyframes splashLogoIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
 
     /* Escudo PNG transparente cortado a la mitad por el borde derecho */
@@ -236,16 +285,43 @@
       }
     }
 
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes modalOut {
+      from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .seccion-banner,
       .seccion-sub,
       .animar-entrada,
       .favorito-item,
-      .favorito-item.eliminando {
+      .favorito-item.eliminando,
+      .splash-logo,
+      .confirm-backdrop.visible .confirm-modal,
+      .confirm-backdrop.cerrando .confirm-modal {
         animation: none !important;
       }
       .card,
       .nav-btn,
+      .splash-screen,
+      .confirm-backdrop,
       body {
         transition: none !important;
       }
@@ -605,7 +681,11 @@
       border-radius: 999px;
       cursor: pointer;
       white-space: nowrap;
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .toggle-btn:active {
+      transform: scale(0.97);
     }
 
     .toggle-btn.activo {
@@ -643,6 +723,104 @@
       text-align: center;
     }
 
+    /* Modal de confirmación para eliminar favorito */
+    .confirm-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(2, 6, 23, 0.58);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .confirm-backdrop.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .confirm-backdrop.cerrando {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .confirm-modal {
+      width: 100%;
+      max-width: 430px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 1.35rem 1.4rem;
+      box-shadow: 0 18px 40px rgba(2, 6, 23, 0.35);
+    }
+
+    .confirm-backdrop.visible .confirm-modal {
+      animation: modalIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .confirm-backdrop.cerrando .confirm-modal {
+      animation: modalOut 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .confirm-texto {
+      margin: 0 0 1.25rem;
+      font-size: 0.96rem;
+      font-weight: 600;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+
+    .confirm-acciones {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-modal {
+      appearance: none;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-modal:active {
+      transform: scale(0.97);
+    }
+
+    .btn-cancelar {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-soft);
+      color: var(--ink-secondary);
+    }
+
+    .btn-cancelar:hover {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--accent);
+    }
+
+    .btn-eliminar {
+      border: 1px solid var(--danger);
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-eliminar:hover {
+      background: var(--danger-hover);
+      border-color: var(--danger-hover);
+    }
+
     /* Diálogo inferior de favoritos */
     .toast-dialog {
       position: fixed;
@@ -674,7 +852,11 @@
     }
   </style>
 </head>
-<body>
+<body class="dark">
+  <div id="splashScreen" class="splash-screen" aria-hidden="true">
+    <div class="splash-logo"><span class="law-sub">Law</span>Radar</div>
+  </div>
+
   <div class="bg-escudo" aria-hidden="true"></div>
 
   <nav class="top-nav" aria-label="Navegación principal">
@@ -754,7 +936,7 @@
             <div class="ajuste-titulo">Apariencia de la página</div>
             <div class="ajuste-desc">Alterna entre modo claro y modo oscuro.</div>
           </div>
-          <button type="button" class="toggle-btn" id="btnTema" aria-pressed="false">Modo claro</button>
+          <button type="button" class="toggle-btn activo" id="btnTema" aria-pressed="true">Modo oscuro</button>
         </div>
 
         <div class="ajuste-fila">
@@ -778,6 +960,18 @@
     Recopilación automatizada de fuentes oficiales y medios de prensa de distintas líneas editoriales. Se resumen los hechos reportados en cada fuente con enlace directo al original.
   </footer>
 
+  <div id="confirmBackdrop" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTexto">
+    <div class="confirm-modal">
+      <p id="confirmTexto" class="confirm-texto">
+        ¿Seguro que quieres eliminar esta noticia de favoritos? Podría perder acceso a ella si esta ya no se encuentra disponible en el historial
+      </p>
+      <div class="confirm-acciones">
+        <button type="button" id="btnCancelarEliminar" class="btn-modal btn-cancelar">Cancelar</button>
+        <button type="button" id="btnConfirmarEliminar" class="btn-modal btn-eliminar">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toastFavorito" class="toast-dialog" role="status" aria-live="polite">
     Noticia guardada en favoritos
   </div>
@@ -788,6 +982,7 @@
     let ultimaActualizacion = null;
     let toastTimer = null;
     let eliminandoEnCurso = new Set();
+    let pendienteEliminar = null;
 
     const STORAGE_TEMA = 'lawradar_tema_oscuro';
     const STORAGE_IMAGENES = 'lawradar_imagenes_activas';
@@ -816,6 +1011,17 @@
         subtitulo: 'Personalización del tema y visualización de imágenes'
       }
     };
+
+    function iniciarPantallaBienvenida() {
+      const splash = document.getElementById('splashScreen');
+      if (!splash) return;
+      setTimeout(() => {
+        splash.classList.add('oculta');
+        setTimeout(() => {
+          splash.remove();
+        }, 380);
+      }, 2000);
+    }
 
     function cargarFavoritos() {
       try {
@@ -860,28 +1066,68 @@
       });
     }
 
+    function ejecutarEliminacionFavorito(key, desdeListaFavoritos = false, elementoLista = null) {
+      if (eliminandoEnCurso.has(key)) return;
+
+      const idxFav = favoritos.findIndex(fav => claveNoticia(fav) === key);
+      if (idxFav < 0) return;
+
+      const elementoEnLista = elementoLista || document.querySelector(`.favorito-item .star-btn[data-fav-key="${CSS.escape(key)}"]`)?.closest('.favorito-item') || null;
+      const animarSalida = desdeListaFavoritos || Boolean(elementoEnLista);
+
+      if (animarSalida && elementoEnLista) {
+        eliminandoEnCurso.add(key);
+        elementoEnLista.classList.add('eliminando');
+        sincronizarEstrellasEnTarjetas(key, false);
+
+        setTimeout(() => {
+          favoritos = favoritos.filter(fav => claveNoticia(fav) !== key);
+          guardarFavoritos();
+          eliminandoEnCurso.delete(key);
+          renderFavoritos();
+          mostrarDialogoFavorito('Noticia eliminada con éxito');
+        }, 235);
+        return;
+      }
+
+      favoritos.splice(idxFav, 1);
+      guardarFavoritos();
+      render();
+      mostrarDialogoFavorito('Noticia eliminada con éxito');
+    }
+
+    function abrirConfirmacionEliminar(key, desdeListaFavoritos = false, elementoLista = null) {
+      if (eliminandoEnCurso.has(key)) return;
+      pendienteEliminar = { key, desdeListaFavoritos, elementoLista };
+      const backdrop = document.getElementById('confirmBackdrop');
+      backdrop.classList.remove('cerrando');
+      backdrop.classList.add('visible');
+    }
+
+    function cerrarConfirmacionEliminar(confirmado = false) {
+      const backdrop = document.getElementById('confirmBackdrop');
+      if (!backdrop.classList.contains('visible')) return;
+
+      const accion = pendienteEliminar;
+      pendienteEliminar = null;
+
+      backdrop.classList.add('cerrando');
+      backdrop.classList.remove('visible');
+
+      setTimeout(() => {
+        backdrop.classList.remove('cerrando');
+        if (confirmado && accion) {
+          ejecutarEliminacionFavorito(accion.key, accion.desdeListaFavoritos, accion.elementoLista);
+        }
+      }, 175);
+    }
+
     function alternarFavoritoPorClave(key, desdeListaFavoritos = false, elementoLista = null) {
       if (eliminandoEnCurso.has(key)) return;
 
       const idxFav = favoritos.findIndex(fav => claveNoticia(fav) === key);
       if (idxFav >= 0) {
-        if (desdeListaFavoritos && elementoLista) {
-          eliminandoEnCurso.add(key);
-          elementoLista.classList.add('eliminando');
-          sincronizarEstrellasEnTarjetas(key, false);
-
-          setTimeout(() => {
-            favoritos = favoritos.filter(fav => claveNoticia(fav) !== key);
-            guardarFavoritos();
-            eliminandoEnCurso.delete(key);
-            renderFavoritos();
-          }, 230);
-          return;
-        }
-
-        favoritos.splice(idxFav, 1);
-        guardarFavoritos();
-        render();
+        abrirConfirmacionEliminar(key, desdeListaFavoritos, elementoLista);
         return;
       }
 
@@ -912,7 +1158,8 @@
     }
 
     function aplicarPreferenciasGuardadas() {
-      const oscuro = localStorage.getItem(STORAGE_TEMA) === '1';
+      const guardadoTema = localStorage.getItem(STORAGE_TEMA);
+      const oscuro = guardadoTema === null ? true : guardadoTema === '1';
       document.body.classList.toggle('dark', oscuro);
       const btnTema = document.getElementById('btnTema');
       btnTema.textContent = oscuro ? 'Modo oscuro' : 'Modo claro';
@@ -1191,6 +1438,26 @@
       alternarFavoritoPorClave(key, Boolean(itemFavorito), itemFavorito);
     });
 
+    document.getElementById('btnCancelarEliminar').addEventListener('click', () => {
+      cerrarConfirmacionEliminar(false);
+    });
+
+    document.getElementById('btnConfirmarEliminar').addEventListener('click', () => {
+      cerrarConfirmacionEliminar(true);
+    });
+
+    document.getElementById('confirmBackdrop').addEventListener('click', e => {
+      if (e.target === e.currentTarget) {
+        cerrarConfirmacionEliminar(false);
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        cerrarConfirmacionEliminar(false);
+      }
+    });
+
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => cambiarSeccion(btn.dataset.seccion));
     });
@@ -1219,6 +1486,7 @@
 
     cargarFavoritos();
     aplicarPreferenciasGuardadas();
+    iniciarPantallaBienvenida();
     cargar();
   </script>
 </body>
